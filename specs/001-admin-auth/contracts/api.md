@@ -1,0 +1,156 @@
+# API Contract: 管理者認証と所属管理
+
+ブラウザからは同一オリジンの `/api/*` を呼ぶ。本文は JSON。エラーは次の形で返し、表示する文言は frontend が持つ。
+
+```json
+{ "error": { "code": "invalid_credentials" } }
+```
+
+## 権限の表記
+
+| 表記 | 条件 | 満たさない場合 |
+|---|---|---|
+| 公開 | なし | |
+| ログイン | 有効な管理者の Cookie | 401 `not_authenticated` |
+| 所属 | ログインかつそのグループに所属 | 404 `not_found` |
+| オーナー | 所属かつ `owner` | 403 `owner_required` |
+| 端末 | 有効な端末の Cookie | 401 `device_not_found` |
+
+## 管理者アカウント
+
+| メソッドとパス | 権限 | 本文 | 成功 | 主なエラー |
+|---|---|---|---|---|
+| POST `/api/auth/register` | 公開 | `email`, `password` | 201、Cookie 発行 | 409 `email_taken`、422 `validation_error` |
+| POST `/api/auth/login` | 公開 | `email`, `password` | 200、Cookie 発行 | 401 `invalid_credentials` |
+| POST `/api/auth/logout` | ログイン | なし | 204、Cookie 削除 | |
+| GET `/api/auth/me` | ログイン | なし | 200 `{id, email}` | |
+
+## グループ
+
+| メソッドとパス | 権限 | 本文 | 成功 |
+|---|---|---|---|
+| GET `/api/groups` | ログイン | なし | 200 `[{id, name, role}]` |
+| POST `/api/groups` | ログイン | `name` | 201 `{id, name, role}` |
+| GET `/api/groups/{id}` | 所属 | なし | 200 `{id, name, role}` |
+| GET `/api/groups/{id}/residents` | 所属 | なし | 200 `[{id, name, created_at}]` |
+| GET `/api/groups/{id}/notifications` | 所属 | なし | 200 下記 |
+
+通知の例:
+
+```json
+{
+  "pending_join_requests": 1,
+  "pending_name_requests": 2,
+  "disabled_entries": ["resident"]
+}
+```
+
+`pending_join_requests` はオーナーにのみ実数を返し、メンバーには0を返す。
+
+## メンバーと権限
+
+| メソッドとパス | 権限 | 本文 | 成功 | 主なエラー |
+|---|---|---|---|---|
+| GET `/api/groups/{id}/members` | オーナー | なし | 200 `[{admin_id, email, role}]` | |
+| PUT `/api/groups/{id}/members/{adminId}/role` | オーナー | `role` | 200 | 409 `last_owner` |
+
+## 入口とコードの管理
+
+| メソッドとパス | 権限 | 本文 | 成功 |
+|---|---|---|---|
+| GET `/api/groups/{id}/entries` | 所属 | なし | 200 下記 |
+| POST `/api/groups/{id}/entries/resident/issue` | 所属 | なし | 200 |
+| POST `/api/groups/{id}/entries/resident/disable` | 所属 | なし | 200 |
+| POST `/api/groups/{id}/entries/admin/issue` | オーナー | なし | 200 |
+| POST `/api/groups/{id}/entries/admin/disable` | オーナー | なし | 200 |
+
+応答の例(`admin` はオーナーにのみ含める):
+
+```json
+{
+  "resident": {
+    "url": "http://192.168.0.10:3000/e/<entry_token>",
+    "code": "ab12cd",
+    "status": "active",
+    "disabled_reason": null
+  },
+  "admin": {
+    "url": "http://192.168.0.10:3000/admin/e/<entry_token>",
+    "code": null,
+    "status": "not_issued",
+    "expires_at": null,
+    "disabled_reason": null
+  }
+}
+```
+
+`status` は `not_issued`、`active`、`expired`、`disabled` のいずれか。
+
+## 入口からの入力
+
+| メソッドとパス | 権限 | 本文 | 成功 |
+|---|---|---|---|
+| GET `/api/entries/{token}` | 公開 | なし | 200 `{kind}` |
+| POST `/api/entries/{token}/resident` | 公開 | `name`, `code` | 下記 |
+| POST `/api/entries/{token}/join` | ログイン | `code` | 下記 |
+
+入口が存在しない、または種別が違う場合は 404 `not_found` を返す。グループ名は返さない(FR-040)。
+
+**`/resident` の応答**
+
+| 状況 | 応答 |
+|---|---|
+| 新しい名前で登録 | 201 `{state:"registered", name}`、端末の Cookie 発行 |
+| 同名があり申請を作成 | 202 `{state:"pending"}`、端末の Cookie 発行 |
+| コードの誤り | 400 `invalid_code` |
+| 入力により無効化、または有効なコードなし | 409 `code_unavailable` |
+| 端末がすでに登録済みまたは確認待ち | 409 `device_busy` |
+| ユーザー名の形式が不正 | 422 `validation_error` |
+
+**`/join` の応答**
+
+| 状況 | 応答 |
+|---|---|
+| 申請を作成、または未処理の申請あり | 202 `{group_name, status:"pending"}` |
+| すでに所属 | 200 `{group_name, status:"already_member"}` |
+| コードの誤り | 400 `invalid_code` |
+| 入力により無効化、または有効なコードなし | 409 `code_unavailable` |
+
+## 参加申請
+
+| メソッドとパス | 権限 | 成功 | 主なエラー |
+|---|---|---|---|
+| GET `/api/me/join-requests` | ログイン | 200 `[{id, group_name, status, created_at}]` | |
+| GET `/api/groups/{id}/join-requests` | オーナー | 200 `[{id, email, created_at}]`(未処理のみ) | |
+| POST `/api/groups/{id}/join-requests/{requestId}/approve` | オーナー | 200 | 409 `already_decided` |
+| POST `/api/groups/{id}/join-requests/{requestId}/reject` | オーナー | 200 | 409 `already_decided` |
+
+## 同名の申請
+
+| メソッドとパス | 権限 | 成功 | 主なエラー |
+|---|---|---|---|
+| GET `/api/groups/{id}/name-requests` | 所属 | 200 `[{id, name, created_at}]`(未処理のみ) | |
+| POST `/api/groups/{id}/name-requests/{requestId}/approve` | 所属 | 200 | 409 `already_decided` |
+| POST `/api/groups/{id}/name-requests/{requestId}/reject` | 所属 | 200 | 409 `already_decided` |
+
+## 端末
+
+| メソッドとパス | 権限 | 本文 | 成功 |
+|---|---|---|---|
+| GET `/api/device` | 公開 | なし | 200 下記 |
+| POST `/api/device/touch` | 端末 | なし | 204、Cookie の期限を延長 |
+| POST `/api/device/switch` | 端末 | なし | 200 `{entry_token}`、登録を解除 |
+| POST `/api/device/withdraw` | 端末 | なし | 200 `{entry_token}`、申請を取り下げ |
+| POST `/api/device/acknowledge` | 端末 | なし | 200 `{entry_token}`、却下の案内を確認済みにする |
+
+`GET /api/device` の応答:
+
+| `state` | その他の項目 |
+|---|---|
+| `none` | なし |
+| `registered` | `name` |
+| `pending` | なし |
+| `rejected` | `entry_token` |
+| `unregistered` | `entry_token` |
+
+確認待ちと却下の応答には、既存の利用者の情報を含めない(FR-030)。
