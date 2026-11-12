@@ -141,7 +141,7 @@
 | メソッドとパス | 権限 | 本文 | 成功 |
 |---|---|---|---|
 | GET `/api/device` | 公開 | なし | 200 下記 |
-| POST `/api/device/touch` | 端末 | なし | 204、Cookie の期限を延長 |
+| POST `/api/device/touch` | 端末 | なし | 204、Cookie の期限を延長(`expires_at` を超えない) |
 | POST `/api/device/switch` | 端末 | なし | 200 `{entry_token}`、登録を解除 |
 | POST `/api/device/withdraw` | 端末 | なし | 200 `{entry_token}`、申請を取り下げ |
 | POST `/api/device/acknowledge` | 端末 | なし | 200 `{entry_token}`、却下の案内を確認済みにする |
@@ -157,5 +157,7 @@
 | `unregistered` | `entry_token` |
 
 確認待ちと却下の応答には、既存の利用者の情報を含めない(FR-030)。
+
+端末の有効期間(`DEVICE_TTL_MINUTES`)を過ぎた端末は、`GET /api/device` で `none` を返し、権限が「端末」の API では 401 `device_not_found` を返す。
 
 `acknowledge` は、却下された端末が別の名前を送信する直前に、画面から呼ぶ。案内を開き直しても消さないためである。`withdraw`、`switch`、`acknowledge` は、対象がなくても 200 を返す。

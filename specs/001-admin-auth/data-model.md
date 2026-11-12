@@ -98,12 +98,13 @@
 | last_entry_id | CHAR(36) | FK → group_entries。切り替えや解除の後に同じ入口へ戻すため |
 | created_at | DATETIME | |
 | last_seen_at | DATETIME | |
+| expires_at | DATETIME NULL | `DEVICE_TTL_MINUTES` を設定していれば、作成時刻にその分を足した値。延長しない(FR-019)。NULL は期限なし |
 
 端末の状態は次の順に判定する。
 
 | 状態 | 条件 | 表示する画面 |
 |---|---|---|
-| none | Cookie なし、または一致する行なし | 入口の案内 |
+| none | Cookie なし、一致する行なし、または `expires_at` を過ぎた | 入口の案内 |
 | registered | `resident_id` あり | 利用者画面 |
 | pending | 確認待ちの `name_requests` あり | 確認待ち |
 | rejected | 最新の `name_requests` が却下で、`acknowledged_at` が NULL | 別の名前の入力の案内 |
@@ -158,7 +159,7 @@ pending ──端末が取り下げ──▶ withdrawn
 
 1. ユーザー名の形式を検証する。不正なら回数に数えず返す。
 2. `group_entries` の行をロックする。
-3. 端末が登録済みまたは確認待ちなら `device_busy` を返す。回数には数えない。ロックの中で確認するので、同じ端末から同時に送信されても利用者や申請は重複しない(FR-020)。
+3. 期限を過ぎた端末は、端末がないものとして扱う(新しい端末を作る)。端末が登録済みまたは確認待ちなら `device_busy` を返す。回数には数えない。ロックの中で確認するので、同じ端末から同時に送信されても利用者や申請は重複しない(FR-020)。
 4. コードが有効でなければ `code_unavailable` を返す。
 5. コードが一致しなければ回数を増やす。5回に達したら `code` を NULL、`disabled_reason` を `too_many_failures` にする。
 6. コードが一致したら回数を0に戻す。
