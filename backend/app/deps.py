@@ -40,8 +40,8 @@ def find_admin_session(request: Request, db: Session) -> AdminSession | None:
     return session
 
 
-def current_admin(request: Request, db: Db) -> Admin:
-    """ログイン中の管理者を返す。
+def current_admin_session(request: Request, db: Db) -> AdminSession:
+    """有効なログイン状態を返す。
 
     期限切れも未ログインと同じ 401 にする。画面はどちらでもログイン画面へ案内するためである。
 
@@ -51,6 +51,18 @@ def current_admin(request: Request, db: Db) -> Admin:
     session = find_admin_session(request, db)
     if session is None:
         raise ApiError(401, errors.NOT_AUTHENTICATED)
+    return session
+
+
+CurrentAdminSession = Annotated[AdminSession, Depends(current_admin_session)]
+
+
+def current_admin(session: CurrentAdminSession) -> Admin:
+    """ログイン中の管理者を返す。
+
+    Raises:
+        ApiError: 401 `not_authenticated`。
+    """
     return session.admin
 
 
