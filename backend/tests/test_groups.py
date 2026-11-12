@@ -64,9 +64,11 @@ class TestCreateGroup:
 
 class TestListGroups:
     def test_lists_only_own_groups_with_roles(
-        self, factory: Factory, owner_client: TestClient, new_client
+        self, factory: Factory, owner_client: TestClient, new_client, frozen_clock
     ) -> None:
         first = create_group(owner_client, "ひだまり").json()
+        # 作成順に並ぶことを確かめるため、作成時刻をずらす(DATETIME は秒単位)
+        frozen_clock.advance(seconds=1)
         second = create_group(owner_client, "こもれび").json()
 
         other = factory.login(new_client(), factory.admin())
