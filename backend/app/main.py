@@ -9,6 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import errors
 from app.errors import ApiError, error_body
+from app.routers import auth, entries, groups
 
 # API の一覧は contracts/api.md で管理するので、自動生成の文書は公開しない
 app = FastAPI(title="kikumimi", docs_url=None, redoc_url=None, openapi_url=None)
@@ -72,4 +73,6 @@ async def handle_http_error(_: Request, exc: StarletteHTTPException) -> JSONResp
     )
 
 
-# ルーターは各ユーザーストーリーで登録する
+app.include_router(auth.router)
+app.include_router(groups.router)
+app.include_router(entries.router)

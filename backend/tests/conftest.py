@@ -12,13 +12,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 import pytest
+from alembic.config import Config
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from sqlalchemy import make_url, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
-from alembic.config import Config
 from app import clock, security
 from app.config import get_settings
 from app.db import get_db, make_engine

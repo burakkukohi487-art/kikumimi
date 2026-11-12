@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -154,12 +154,19 @@ class World:
 
 
 def _routes() -> set[tuple[str, str]]:
+    # FastAPI 0.162 では include_router したルーターが app.routes に展開されないので、
+    # 公開の iter_route_contexts で、実際に登録されたパスを取り出す
     return {
-        (method, route.path)
-        for route in app.routes
-        if isinstance(route, APIRoute)
-        for method in route.methods
+        (method, context.path)
+        for context in iter_route_contexts(app.routes)
+        if isinstance(context.original_route, APIRoute)
+        for method in context.methods or ()
     }
+
+
+def test_route_listing_is_not_empty() -> None:
+    # 取り出し方が FastAPI の更新で壊れると、表との比較が素通りしてしまうので確かめる
+    assert ("GET", "/api/auth/me") in _routes()
 
 
 def test_all_routes_are_in_the_table() -> None:
