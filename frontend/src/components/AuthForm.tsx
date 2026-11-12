@@ -1,0 +1,86 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import { api, ApiError } from "@/lib/api";
+import { adminMessage } from "@/lib/messages";
+
+type Props = {
+  /** 呼ぶ API。ログインと登録で入力欄は同じなので、1つの部品で扱う。 */
+  endpoint: "/api/auth/login" | "/api/auth/register";
+  submitLabel: string;
+  /** 成功後の移動先。サーバー側で `safeNext` を通した値を渡す。 */
+  next: string;
+};
+
+/**
+ * メールアドレスとパスワードの入力フォーム。
+ *
+ * ログインの失敗では、どちらが誤りかを明かさない文言だけを出す(FR-005)。
+ */
+export function AuthForm({ endpoint, submitLabel, next }: Props) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      await api(endpoint, {
+        body: { email, password },
+        // ログイン画面そのものなので、401 で移動し直さない
+        redirectOnUnauthenticated: false,
+      });
+      router.replace(next);
+      router.refresh();
+    } catch (e) {
+      setError(adminMessage(e instanceof ApiError ? e.code : "unknown_error"));
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form className="admin-form" onSubmit={onSubmit}>
+      <label>
+        メールアドレス
+        <input
+          className="admin-input"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      <label>
+        パスワード
+        <input
+          className="admin-input"
+          type="password"
+          autoComplete={endpoint === "/api/auth/login" ? "current-password" : "new-password"}
+          required
+          minLength={endpoint === "/api/auth/register" ? 8 : undefined}
+          maxLength={128}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+      {endpoint === "/api/auth/register" && (
+        <p className="admin-muted">パスワードは8文字以上にしてください。</p>
+      )}
+      {error && (
+        <p className="admin-error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="admin-button" type="submit" disabled={submitting}>
+        {submitLabel}
+      </button>
+    </form>
+  );
+}
