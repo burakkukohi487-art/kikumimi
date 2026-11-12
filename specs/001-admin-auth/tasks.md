@@ -39,7 +39,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T004 [P] `env.example` に `DATABASE_URL`、`TEST_DATABASE_URL`、`APP_BASE_URL`、`COOKIE_SECURE`、`BACKEND_URL`、MySQL の認証情報を、用途の説明とともに記載する。実利用では HTTPS と `COOKIE_SECURE=true` が必須である旨も書く(R12)
 - [ ] T005 `backend/Dockerfile` を作成する。`docker compose exec backend uv run pytest` と `uv run ruff check .` が動くよう、開発用の依存と `tests/` をイメージに含める。起動コマンドは `alembic upgrade head` の後に uvicorn を起動する(R14)
 - [ ] T006 `frontend/Dockerfile` と `frontend/next.config.ts` を作成する。`/api/:path*` を `BACKEND_URL` へ転送する rewrites を設定する(R1)。転送先は `next build` の時点で確定するため、`BACKEND_URL` をビルド引数でも受け取る。`docker compose exec frontend npm run lint` と `npx tsc --noEmit` が動くよう、開発用の依存とソースをイメージに残す
-- [ ] T007 `compose.yaml` と `backend/db-init/01-create-test-db.sql` を作成する。`db`(MySQL 8.4、`utf8mb4`、ヘルスチェックあり、名前付きボリューム)、`backend`(`db` の healthy を待つ)、`frontend`(ポート 3000 のみ公開)を定義する。quickstart は `.env` を作らずに起動するので、環境変数に `${VAR:-既定値}` の既定値を与える。SQL では試験専用の DB(`kikumimi_test`)を作り、アプリのユーザーに権限を与える
+- [ ] T007 `compose.yaml` と `backend/db-init/01-create-test-db.sql` を作成する。`db`(MySQL 8.4、`utf8mb4`、ヘルスチェックあり、名前付きボリューム)、`backend`(`db` の healthy を待つ)、`frontend`(ポート 3000 のみ公開)を定義する。quickstart は `.env` を作らずに起動するので、環境変数に `${VAR:-既定値}` の既定値を与える。backend には `DATABASE_URL`、`TEST_DATABASE_URL`(既定値は `kikumimi_test` の DB)、`APP_BASE_URL`、`COOKIE_SECURE` を、frontend には `BACKEND_URL` を渡す。SQL では試験専用の DB(`kikumimi_test`)を作り、アプリのユーザーに権限を与える
 
 **Checkpoint**: `docker compose up --build -d` で `db`、`backend`、`frontend` が起動する
 
@@ -153,7 +153,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T059 [P] [US3] `frontend/src/components/GroupSwitcher.tsx` を作成する。所属するグループの間を移動する
 - [ ] T060 [US3] `frontend/src/app/admin/groups/[id]/page.tsx` に利用者一覧(ユーザー名と登録日)と `GroupSwitcher` を追加する。利用者がいないときは、利用者用招待コードで登録できることを案内する
 
-**Checkpoint**: US1〜US3 が動き、展示デモの基本の流れを確認できる
+**Checkpoint**: US1〜US3 が動き、管理者が利用者一覧で見守る流れを確認できる
 
 ---
 
@@ -172,7 +172,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T065 [P] [US4] `backend/tests/test_concurrency.py` に、2人のオーナーが互いの権限を同時に取り消しても1名が残ること(FR-037)と、参加申請の同時処理で最初の処理だけが有効になることの試験を追加する
 - [ ] T066 [P] [US4] `backend/tests/test_permissions.py` の表に、entries の issue と disable(resident、admin)、`/api/entries/{token}/join`、join-requests、members、notifications の行を追加する。申請中の管理者が利用者の情報を取得できないこと(SC-011)を確認する
 - [ ] T067 [P] [US4] `frontend/e2e/invites.spec.ts` を作成する。コードと QR の表示、メンバーに管理者用のコードと入口が出ないこと、発行と無効化、参加申請の承認と却下、権限の付与と取り消し、最後のオーナーの拒否の理由の表示を確認する。コード入りの入口については、開くとコードが入力済みでユーザー名だけで始められること、表示後にアドレスバーからコードが消えること、再発行と無効化の前に注意が出ることを確認する(FR-042)
-- [ ] T099 [P] [US4] `backend/tests/test_entries.py` に、コード入りの入口の試験を追加する。`prefilled_url` が利用者用にのみあり、`status` が `active` のときだけ現在のコードを含むこと、再発行の前の `prefilled_url` のコードが `invalid_code` になり入力ミスに数えられることを確認する(FR-042)
+- [ ] T099 [US4] `backend/tests/test_entries.py` に、コード入りの入口の試験を追加する。T061 と同じファイルなので、T061 の後に行う。`prefilled_url` が利用者用にのみあり、`status` が `active` のときだけ現在のコードを含むこと、オーナーだけでなくメンバーの応答にも含まれること(FR-042)、再発行の前の `prefilled_url` のコードが `invalid_code` になり入力ミスに数えられることを確認する(FR-042)
 
 ### Implementation for User Story 4
 
@@ -194,7 +194,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T080 [US4] `frontend/src/components/NotificationBanner.tsx` を作成して `frontend/src/app/admin/groups/[id]/page.tsx` に組み込む。30秒ごとに通知を再取得し(R9)、申請の画面と招待の画面へ案内する
 - [ ] T081 [US4] `frontend/src/app/admin/page.tsx` に自分の参加申請の状態(確認待ち、却下)を追加する。申請中と却下の間はグループへのリンクを出さない
 
-**Checkpoint**: US1〜US4 が動き、複数の管理者で見守りができる
+**Checkpoint**: US1〜US4 が動き、展示デモが完成する。来場者がコード入りの QR から始められ、SC-008 の手順を実行できる。複数の管理者での見守りもできる
 
 ---
 
@@ -335,14 +335,14 @@ spec では US1 と US2 がともに P1 である。US1 だけでは利用者の
 
 1. Setup + Foundational → 土台の完成
 2. US1 + US2 → MVP
-3. US3 → 展示デモの基本の流れが完成(SC-008 の手順を実行できる)
-4. US4 → 複数の管理者での見守り
+3. US3 → 利用者一覧での見守り
+4. US4 → 展示デモが完成(コード入りの入口、SC-008)。複数の管理者での見守り
 5. US5 → 同名の確認
 6. Polish → 全体の確認
 
 ### 期限が迫ったときの判断
 
-展示デモで動くことを最優先する(憲法)。US3 までで SC-008 のデモが成立するので、時間が足りなければ US4 と US5 は順に後へ回せる。ただし US5 だけを先に作ることはできない。展示用のコード入りの入口(T099〜T102)は US4 に含まれるので、来場者に使ってもらう展示では US4 まで必要になる。ただし US2 の同名の申請は US5 がないと処理できないので、デモでは同じ名前を使わない。
+展示デモで動くことを最優先する(憲法)。来場者がコード入りの QR から始めるので、展示デモは US4 までで完成する。時間が足りなければ US5 を後へ回せる。ただし US5 がないと同名の申請を処理できず、同じ名前を入れた来場者は確認待ちのまま進めなくなる。その場合は POP で重ならないニックネームを強く案内する。
 
 ---
 
