@@ -1,0 +1,142 @@
+"""全 API の権限の網羅試験(FR-031〜033、FR-041、SC-004、SC-005、SC-011)。
+
+API ごとに「未ログイン、非所属、申請中、メンバー、オーナー、端末のみ」の6つの立場で呼び、
+期待するステータスと一致するか確かめる。`app.routes` の API のうち表にないものがあると
+失敗するので、ルーターを追加したストーリーでは必ず表の行も追加する。
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import pytest
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+
+from app.main import app
+from tests.conftest import Factory
+
+ROLES = ("anon", "outsider", "applicant", "member", "owner", "device")
+
+# 期待値に文字列を書いたときは、そのエラーコードとステータスを確かめる
+ERROR_STATUS = {
+    "not_authenticated": 401,
+    "device_not_found": 401,
+    "not_found": 404,
+    "owner_required": 403,
+    "device_busy": 409,
+}
+
+
+@dataclass
+class Case:
+    """表の1行。
+
+    Attributes:
+        method: HTTP メソッド。
+        path: ルーターに登録したパスのテンプレート。
+        expect: 立場ごとの期待値。数値なら成功のステータス、文字列ならエラーコード。
+        body: 送る JSON の本文。
+        params: パスの変数に入れる値の名前。`World.values` のキー。
+    """
+
+    method: str
+    path: str
+    expect: dict[str, int | str]
+    body: dict | None = None
+    params: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def id(self) -> str:
+        return f"{self.method} {self.path}"
+
+
+def same_for_all(value: int | str) -> dict[str, int | str]:
+    return dict.fromkeys(ROLES, value)
+
+
+# 各ストーリーで行を追加する
+CASES: list[Case] = []
+
+
+class World:
+    """6つの立場と、パスに入れる値を用意する。
+
+    1つのグループに、オーナー、メンバー、申請中の管理者、利用者として登録した端末がいる。
+    非所属の管理者は、自分のグループを別に持つ(他のグループの情報が見えないことを確かめるため)。
+    """
+
+    def __init__(self, factory: Factory, new_client: Callable[[], TestClient]) -> None:
+        owner = factory.admin()
+        member = factory.admin()
+        applicant = factory.admin()
+        outsider = factory.admin()
+
+        self.group = factory.group(owner)
+        factory.membership(self.group, member, "member")
+        join = factory.join_request(self.group, applicant)
+        factory.group(outsider, name="よそのグループ")
+
+        resident = factory.resident(self.group, "たろう")
+        device = factory.device(self.group, resident)
+
+        self.clients: dict[str, TestClient] = {
+            "anon": new_client(),
+            "outsider": factory.login(new_client(), outsider),
+            "applicant": factory.login(new_client(), applicant),
+            "member": factory.login(new_client(), member),
+            "owner": factory.login(new_client(), owner),
+            "device": factory.use_device(new_client(), device),
+        }
+        self.values: dict[str, str] = {
+            "group_id": self.group.id,
+            "resident_token": factory.entry(self.group, "resident").entry_token,
+            "admin_token": factory.entry(self.group, "admin").entry_token,
+            "resident_code": factory.entry(self.group, "resident").code or "",
+            "member_id": member.id,
+            "owner_id": owner.id,
+            "join_request_id": join.id,
+        }
+
+    def path(self, case: Case) -> str:
+        values = {name: self.values[key] for name, key in case.params.items()}
+        return case.path.format(**values)
+
+
+def _routes() -> set[tuple[str, str]]:
+    return {
+        (method, route.path)
+        for route in app.routes
+        if isinstance(route, APIRoute)
+        for method in route.methods
+    }
+
+
+def test_all_routes_are_in_the_table() -> None:
+    covered = {(c.method, c.path) for c in CASES}
+    assert _routes() - covered == set(), "権限の表にない API がある"
+    assert covered - _routes() == set(), "表にあるが存在しない API がある"
+
+
+def test_every_case_has_all_roles() -> None:
+    for case in CASES:
+        assert set(case.expect) == set(ROLES), case.id
+
+
+@pytest.mark.parametrize(
+    ("case", "role"),
+    [(c, r) for c in CASES for r in ROLES],
+    ids=[f"{c.id} as {r}" for c in CASES for r in ROLES],
+)
+def test_permission(
+    case: Case, role: str, factory: Factory, new_client: Callable[[], TestClient]
+) -> None:
+    world = World(factory, new_client)
+    body = case.body(world.values) if callable(case.body) else case.body
+    response = world.clients[role].request(case.method, world.path(case), json=body)
+
+    expected = case.expect[role]
+    if isinstance(expected, str):
+        assert response.status_code == ERROR_STATUS[expected], response.text
+        assert response.json() == {"error": {"code": expected}}
+    else:
+        assert response.status_code == expected, response.text
