@@ -6,6 +6,7 @@
 
 - Docker(Compose v2 以降)
 - ポート 3000 が空いていること
+- 画面の試験を動かす場合: ホストに Node.js 22 を入れ、`frontend/` で `npm ci` と `npx playwright install chromium` を実行しておくこと
 
 ## 起動
 

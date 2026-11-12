@@ -44,6 +44,7 @@ Technical Context に未解決の項目はない。各パッケージの版は 2
 - **Decision**: 入口の処理は `group_entries` の行を `SELECT ... FOR UPDATE` で、所属の変更は `care_groups` の行を同様にロックする。申請の処理は `UPDATE ... WHERE status='pending'` の更新件数で最初の処理だけを有効にする。
 - **Rationale**: 入力ミスの回数(FR-035)、同名の判定(FR-018)、最後のオーナーの保護(FR-037)、最初の処理の優先(FR-026)をグループ単位で直列化できる。規模が小さいためロックの競合は問題にならない。
 - **Alternatives**: 楽観ロックは再試行の処理が増えるため不採用。
+- **分離レベル**: DB の接続は `READ COMMITTED` にする。MySQL 既定の REPEATABLE READ では、ロックの前にログインの確認などで読んだスナップショットのまま判定が進み、ロックを待った後も最新の同名やオーナー数が見えないためである。
 
 ## R8. 他グループの情報の隠し方
 
@@ -78,6 +79,7 @@ Technical Context に未解決の項目はない。各パッケージの版は 2
 
 - **Decision**: SameSite=Lax の Cookie と、更新系 API での JSON の必須化で対応する。
 - **Rationale**: 他サイトのフォームからの送信を防げる。同一オリジンの構成なのでトークン方式は追加しない。
+- **本文のない更新系 API**(ログアウト、発行、承認など): JSON の必須化は効かないので、SameSite=Lax の Cookie で守る。他サイトからの POST には Cookie が付かない。
 
 ## R14. DB 接続とマイグレーション
 

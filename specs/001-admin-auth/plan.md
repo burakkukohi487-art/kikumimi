@@ -119,9 +119,12 @@ backend/
 ├── pyproject.toml
 ├── Dockerfile
 ├── alembic/
+├── db-init/             # 試験専用の DB を作る SQL
 ├── app/
 │   ├── main.py
 │   ├── config.py
+│   ├── clock.py         # 試験で差し替えられる現在時刻
+│   ├── errors.py        # エラーの形の統一
 │   ├── db.py
 │   ├── models.py
 │   ├── schemas.py
@@ -140,7 +143,7 @@ frontend/
 │   │   ├── (resident)/  # /、/e/[token]、/home
 │   │   └── admin/       # ログイン、グループ、招待、申請
 │   ├── components/
-│   └── lib/             # API クライアント、文言
+│   └── lib/             # API クライアント、文言、ログインと端末の振り分け
 └── e2e/                 # Playwright
 ```
 

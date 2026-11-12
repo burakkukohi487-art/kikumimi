@@ -157,3 +157,5 @@
 | `unregistered` | `entry_token` |
 
 確認待ちと却下の応答には、既存の利用者の情報を含めない(FR-030)。
+
+`acknowledge` は、却下された端末が別の名前を送信する直前に、画面から呼ぶ。案内を開き直しても消さないためである。`withdraw`、`switch`、`acknowledge` は、対象がなくても 200 を返す。

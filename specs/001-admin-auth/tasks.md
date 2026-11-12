@@ -39,7 +39,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T004 [P] `env.example` に `DATABASE_URL`、`TEST_DATABASE_URL`、`APP_BASE_URL`、`COOKIE_SECURE`、`BACKEND_URL`、MySQL の認証情報を、用途の説明とともに記載する。実利用では HTTPS と `COOKIE_SECURE=true` が必須である旨も書く(R12)
 - [ ] T005 `backend/Dockerfile` を作成する。`docker compose exec backend uv run pytest` と `uv run ruff check .` が動くよう、開発用の依存と `tests/` をイメージに含める。起動コマンドは `alembic upgrade head` の後に uvicorn を起動する(R14)
 - [ ] T006 `frontend/Dockerfile` と `frontend/next.config.ts` を作成する。`/api/:path*` を `BACKEND_URL` へ転送する rewrites を設定する(R1)。転送先は `next build` の時点で確定するため、`BACKEND_URL` をビルド引数でも受け取る。`docker compose exec frontend npm run lint` と `npx tsc --noEmit` が動くよう、開発用の依存とソースをイメージに残す
-- [ ] T007 `compose.yaml` と `backend/db-init/01-create-test-db.sql` を作成する。`db`(MySQL 8.4、`utf8mb4`、ヘルスチェックあり、名前付きボリューム)、`backend`(`db` の healthy を待つ)、`frontend`(ポート 3000 のみ公開)を定義する。quickstart は `.env` を作らずに起動するので、環境変数に `${VAR:-既定値}` の既定値を与える。SQL では試験専用の DB を作り、アプリのユーザーに権限を与える
+- [ ] T007 `compose.yaml` と `backend/db-init/01-create-test-db.sql` を作成する。`db`(MySQL 8.4、`utf8mb4`、ヘルスチェックあり、名前付きボリューム)、`backend`(`db` の healthy を待つ)、`frontend`(ポート 3000 のみ公開)を定義する。quickstart は `.env` を作らずに起動するので、環境変数に `${VAR:-既定値}` の既定値を与える。SQL では試験専用の DB(`kikumimi_test`)を作り、アプリのユーザーに権限を与える
 
 **Checkpoint**: `docker compose up --build -d` で `db`、`backend`、`frontend` が起動する
 
@@ -58,11 +58,11 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T012 `backend/alembic.ini`、`backend/alembic/env.py`、`backend/alembic/versions/0001_initial.py` を作成する。T011 の全テーブルを作るマイグレーションを書き、`utf8mb4_bin` の照合順序を明示する
 - [ ] T013 [P] `backend/app/security.py` を実装する。Argon2id のハッシュと検証(argon2-cffi の既定値)、未登録のメールアドレス用のダミー検証(R3)、`secrets.token_urlsafe(32)` のトークンと SHA-256 ハッシュ、128ビットの入口トークン(`token_urlsafe(16)`)、`secrets` による `[a-z0-9]{6}` のコード生成(FR-010)を含める
 - [ ] T014 [P] `backend/app/errors.py` に `ApiError(status, code)` を実装する。contracts/api.md のエラーコードを定数にする
-- [ ] T015 `backend/app/main.py` に FastAPI アプリを作成する。`ApiError`、`RequestValidationError`(422 `validation_error`)、未定義のパス(404 `not_found`)、405 のハンドラーで、エラーの形を統一する。ルーターは各ストーリーで登録する
+- [ ] T015 `backend/app/main.py` に FastAPI アプリを作成する。`ApiError`、`RequestValidationError`(422 `validation_error`)、未定義のパス(404 `not_found`)、405 のハンドラーで、エラーの形を統一する。本文を受け取る更新系 API は、`Content-Type: application/json` 以外を 422 `validation_error` で拒否する(R13)。ルーターは各ストーリーで登録する
 - [ ] T016 `backend/app/deps.py` に権限の判定を実装する。`current_admin`(401 `not_authenticated`、期限切れも同じ)、`membership`(所属していないグループは存在の有無にかかわらず 404 `not_found`、R8)、`owner_membership`(403 `owner_required`)、`current_device`(401 `device_not_found`)。Cookie 名は `kikumimi_admin` と `kikumimi_device` とする
-- [ ] T017 `backend/tests/conftest.py` を作成する。専用の DB に `alembic upgrade head` を適用し、試験ごとに全テーブルを空にする(トランザクションで包んで戻す方式は使わない)。時刻を差し替える fixture、TestClient、管理者とグループと利用者を作る補助関数を用意する
+- [ ] T017 `backend/tests/conftest.py` を作成する。`TEST_DATABASE_URL` の DB 名が `_test` で終わらなければ、試験を始めずに停止する(誤ってデモのデータを消さないため)。アプリの `get_db` を試験用の Session に差し替え、専用の DB に `alembic upgrade head` を適用し、試験ごとに全テーブルを空にする(トランザクションで包んで戻す方式は使わない)。時刻を差し替える fixture、TestClient、管理者とグループと利用者を作る補助関数を用意する
 - [ ] T018 `backend/tests/test_permissions.py` にパラメータ化の土台を作成する。「未ログイン、非所属、申請中、メンバー、オーナー、端末のみ」の権限と期待するステータスの表を持ち、`app.routes` の API のうち表にないものがあれば失敗する試験を含める。行は各ストーリーで追加する
-- [ ] T019 [P] `frontend/src/lib/api.ts`(ブラウザ用)と `frontend/src/lib/server-api.ts`(SSR 用)を作成する。SSR 用は `BACKEND_URL` へ Cookie を付けて問い合わせ、`cache: "no-store"` にする。どちらもエラーを `{status, code}` の形に変換する
+- [ ] T019 [P] `frontend/src/lib/api.ts`(ブラウザ用)と `frontend/src/lib/server-api.ts`(SSR 用)を作成する。SSR 用は `BACKEND_URL` へ Cookie を付けて問い合わせ、`cache: "no-store"` にする。どちらもエラーを `{status, code}` の形に変換する。ブラウザ用は 401 `not_authenticated` を受け取ったら `/admin/login?next=<現在のパス>` へ移動する(操作中にログインが切れた場合に、ログイン後に元の画面へ戻すため)
 - [ ] T020 [P] `frontend/src/lib/messages.ts` にエラーコードと文言の対応を作成する。利用者向けは contracts/screens.md の文言を使う: 「コードをもう一度確かめてみましょう」(`invalid_code`)、「職員さんに伝えましょう」(`code_unavailable`)、「職員さんが確認しています。少しお待ちください」(確認待ち)、「同じお名前の方がいらっしゃるようです。フルネームやあだ名で教えてください」(却下)
 - [ ] T021 [P] `frontend/src/app/layout.tsx`、`frontend/src/app/globals.css`、`frontend/src/app/not-found.tsx` を作成する。`lang="ja"` を指定し、利用者画面の基準(本文24px以上、ボタンの高さ64px以上)を CSS のクラスにする。`not-found.tsx` にはグループの有無がわかる情報を出さない
 - [ ] T022 [P] `frontend/playwright.config.ts` と `frontend/e2e/helpers.ts` を作成する。`baseURL` を `http://localhost:3000` とし、Chromium のデスクトップとタブレットの画面幅(768×1024)の2プロジェクトを定義する。補助関数は固有のメールアドレスとグループを API で作り、試験の間で状態を共有しない
@@ -82,7 +82,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T023 [P] [US1] `backend/tests/test_auth.py` を作成する。登録の検証(メールアドレスの形式、小文字への正規化、重複で 409 `email_taken`、パスワードの8〜128文字)、未登録と誤ったパスワードで同じ 401 `invalid_credentials`、ログアウト後の無効化、時刻の差し替えによる7日の期限、DB にハッシュのみが保存されること、JSON 以外の本文の拒否(R13)を確認する
 - [ ] T024 [P] [US1] `backend/tests/test_groups.py` を作成する。グループ名の前後の空白の除去と1〜50文字、作成者がオーナーになること、利用者用コードありと管理者用コードなしの `group_entries` が同時に作られること、`GET /api/groups` と `GET /api/groups/{id}`、複数所属を確認する
 - [ ] T025 [P] [US1] `backend/tests/test_permissions.py` の表に、auth、`/api/groups`、`/api/groups/{id}`、`GET /api/groups/{id}/entries` の行を追加する。メンバーの応答に `admin` が含まれないことも確認する
-- [ ] T026 [P] [US1] `frontend/e2e/admin-auth.spec.ts` を作成する。登録、ログイン、失敗の表示、ログアウト、未ログイン時の `/admin/login?next=...` への移動とログイン後の復帰、`next` に外部 URL(`//evil.example` など)を渡しても外へ移動しないことを確認する
+- [ ] T026 [P] [US1] `frontend/e2e/admin-auth.spec.ts` を作成する。登録、ログイン、失敗の表示、ログアウト、未ログイン時の `/admin/login?next=...` への移動とログイン後の復帰、`next` に外部 URL(`//evil.example` など)を渡しても外へ移動しないこと、画面を開いた後にログインの Cookie を消して操作するとログイン画面へ移動し、ログイン後に元の画面へ戻ることを確認する
 
 ### Implementation for User Story 1
 
@@ -113,7 +113,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 - [ ] T039 [P] [US2] `backend/tests/test_residents.py` を作成する。ユーザー名の正規化(全角を含む前後の空白の除去、NFC)、1〜20文字(コードポイント)、「たろう」と「太郎」が別の名前であること、登録で 201 と端末の Cookie(HttpOnly、400日)、`GET /api/device` の各状態、touch で期限が延びること、switch で登録が解除され利用者は残ること、登録済みの端末で 409 `device_busy`、名前の形式の誤りは入力ミスに数えないことを確認する
 - [ ] T040 [P] [US2] `backend/tests/test_entries.py` を作成する。入口からの入力について、大文字の小文字化、形式の異なるコードも `invalid_code` になること、管理者用のコードと他のグループのコードが入力ミスになること、連続5回目で 409 `code_unavailable` になり正しいコードも受け付けないこと、入力ミスの回数が DB に残ること、成功で回数が0に戻ること、無効な間は回数に数えないこと、同名への申請は入力ミスに数えないこと、存在しない入口と種別の違う入口が 404 `not_found` になること、応答にグループ名が含まれないことを確認する
-- [ ] T041 [P] [US2] `backend/tests/test_concurrency.py` を作成する。別々のスレッドと Session で、同時の入力ミスが正しく数えられることと、同じ名前の同時登録で利用者が1人しか作られず、残りが申請になることを確認する(FR-018、FR-035)
+- [ ] T041 [P] [US2] `backend/tests/test_concurrency.py` を作成する。別々のスレッドと Session で、同時の入力ミスが正しく数えられることと、同じ名前の同時登録で利用者が1人しか作られず、残りが申請になること、同じ端末から別々の名前を同時に送信しても利用者と申請が合わせて1件しかできないことを確認する(FR-018、FR-020、FR-035)
 - [ ] T042 [P] [US2] `backend/tests/test_permissions.py` の表に、`/api/entries/{token}`、`/api/entries/{token}/resident`、`GET /api/device`、touch、switch の行を追加する
 - [ ] T043 [P] [US2] `frontend/e2e/resident-start.spec.ts` を作成する。入力、誤りの表示、エラー後もユーザー名が残ること、再訪で入力なしかつ5秒以内に `/home` が表示されること(SC-003)、1分以内に開始できること(SC-002)、切り替えと取り消し、入口以外と存在しない入口で同じ案内が出て入力欄がないことを確認する
 - [ ] T044 [P] [US2] `frontend/e2e/resident-a11y.spec.ts` を作成する。`/`、`/e/[token]`、`/home` について、本文の実寸が24px以上、ボタンの高さが64px以上、主な操作が1つ、開始の入力欄が2つのみ、タブレットの画面幅で横にはみ出さないことを確認する(FR-022、FR-023)
@@ -122,14 +122,14 @@ description: "管理者認証と所属管理の実装タスク"
 
 - [ ] T045 [US2] `backend/app/schemas.py` に利用者の入力と端末の応答のスキーマを追加する。`name` は Unicode NFC に正規化して前後の空白(全角を含む)を除き、1〜20文字を検証する(R10)。`code` は形式で 422 にせず文字列のまま受け取る。形式の誤りも入力ミスに数えるためである
 - [ ] T046 [US2] `backend/app/services/entries.py` に、`SELECT ... FOR UPDATE` でロックした入口に対するコードの照合を実装する。入力を小文字にして比較し、有効でなければ 409 `code_unavailable`、不一致なら回数を増やして5回目に `code` を NULL、`disabled_reason` を `too_many_failures` にする(FR-035)。**回数の更新はエラーを返す前に commit する**(エラーの応答でロールバックされると回数が消えるため)。一致したら回数を0に戻す
-- [ ] T047 [US2] `backend/app/services/entries.py` に利用者の入力の処理を実装する。順序は名前の検証、端末が登録済みまたは確認待ちなら 409 `device_busy`(入力ミスに数えない)、T046 の照合、同名の確認とする。同名がなければ利用者を作成して端末に結びつけ、同名があれば `name_requests` に申請を作る。端末がなければトークンを発行して作成し、`last_entry_id` を今回の入口にする(R4)
+- [ ] T047 [US2] `backend/app/services/entries.py` に利用者の入力の処理を実装する。順序は名前の検証、入口の行のロック、端末が登録済みまたは確認待ちなら 409 `device_busy`(入力ミスに数えない)、T046 の照合、同名の確認とする。端末の確認は必ずロックの中で行う(同じ端末から同時に送信されても、利用者や申請が重複しないようにするため)。同名がなければ利用者を作成して端末に結びつけ、同名があれば `name_requests` に申請を作る。端末がなければトークンを発行して作成し、`last_entry_id` を今回の入口にする(R4)
 - [ ] T048 [US2] `backend/app/services/requests.py` に端末の状態の判定を実装する。data-model.md の順(none、registered、pending、rejected、unregistered)で判定し、確認待ちと却下の応答に既存の利用者の情報を含めない(FR-030)
 - [ ] T049 [US2] `backend/app/routers/entries.py` に `GET /api/entries/{token}`(`{kind}` のみ返す)と `POST /api/entries/{token}/resident` を実装する。応答は contracts/api.md の表のとおりで、端末の Cookie は HttpOnly、SameSite=Lax、Max-Age は400日とする(R5)
 - [ ] T050 [US2] `backend/app/routers/device.py` に `GET /api/device`、`POST /api/device/touch`(Cookie の延長と `last_seen_at` の更新)、`POST /api/device/switch`(`resident_id` を NULL にして `{entry_token}` を返す。利用者は残す)を実装し、`backend/app/main.py` に登録する
 - [ ] T051 [P] [US2] `frontend/src/lib/device.ts` に、SSR での `GET /api/device` の取得と、状態から移動先を返す関数を作成する(`none` は `/`、`registered` は `/home`、`pending` は `/pending`、`rejected` と `unregistered` は `/e/[token]`)
 - [ ] T052 [US2] `frontend/src/app/(resident)/page.tsx` を作成し、`create-next-app` が生成した `frontend/src/app/page.tsx` を削除する。端末の状態で振り分け、`none` では職員に入口を確認する案内と管理者ログインへのリンクを表示する(入力欄は出さない)
-- [ ] T053 [US2] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` を作成する。入力欄はユーザー名とコードの2つのみで、グループ名は出さない。`registered` と `pending` の端末は振り分け先へ移動し、存在しない入口は `/` と同じ案内を表示する。エラーでも入力値を保持する。`device_busy` は `/` へ移動して振り分ける
-- [ ] T054 [US2] `frontend/src/app/(resident)/home/page.tsx`、`frontend/src/components/SwitchResident.tsx`、`frontend/src/components/DeviceTouch.tsx` を作成する。ユーザー名を表示し、目立たない位置に「利用者を切り替える」を置いて確認を1回経てから解除する。`DeviceTouch` は表示時に touch を呼ぶ(Server Component からは Cookie を更新できないため、R5)
+- [ ] T053 [US2] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` を作成する。入力欄はユーザー名とコードの2つのみで、グループ名は出さない。`registered` と `pending` の端末は振り分け先へ移動し、存在しない入口は `/` と同じ案内を表示する。エラーでも入力値を保持し、送信中はボタンを無効にする(二重送信を防ぐため)。`device_busy` は `/` へ移動して振り分ける
+- [ ] T054 [US2] `frontend/src/app/(resident)/home/page.tsx`、`frontend/src/components/SwitchResident.tsx`、`frontend/src/components/DeviceTouch.tsx` を作成する。ユーザー名を表示し、目立たない位置に「利用者を切り替える」を置いて確認を1回経てから解除する。`DeviceTouch` は表示時に touch を呼ぶ(Server Component からは Cookie を更新できないため、R5)。登録済みでない端末は、T051 の関数で状態に応じた画面へ移動する(承認で登録を失った旧端末を入力画面へ戻すため)
 
 **Checkpoint**: US1 と US2 が動き、管理者が作ったグループで利用者が利用を始められる
 
@@ -145,7 +145,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 - [ ] T055 [P] [US3] `backend/tests/test_groups.py` に利用者一覧の試験を追加する。ユーザー名と登録日のみを返すこと、複数のグループで混ざらないこと、利用者がいないと空の配列を返すことを確認する
 - [ ] T056 [P] [US3] `backend/tests/test_permissions.py` の表に `GET /api/groups/{id}/residents` の行を追加する。非所属と存在しない ID で応答が同じ 404 になること(SC-004)、端末の Cookie のみでは 401 になること(SC-005)を確認する
-- [ ] T057 [P] [US3] `frontend/e2e/isolation.spec.ts` を作成する。他のグループの URL で 404 の画面が出て情報が見えないこと、利用者の端末から管理画面を開くとログインを求められることを確認する
+- [ ] T057 [P] [US3] `frontend/e2e/isolation.spec.ts` を作成する。他のグループの URL で 404 の画面が出て情報が見えないこと、利用者の端末から管理画面を開くとログインを求められること、利用者として登録済みのブラウザでも管理者としてログインすれば管理画面を使えることを確認する
 
 ### Implementation for User Story 3
 
@@ -166,7 +166,7 @@ description: "管理者認証と所属管理の実装タスク"
 ### Tests for User Story 4 ⚠️
 
 - [ ] T061 [P] [US4] `backend/tests/test_entries.py` に、コードの形式(`[a-z0-9]{6}`)、再発行で古いコードが使えなくなること、発行で回数が0に戻り `disabled_reason` が消えること、無効化、管理者用の30分の期限(時刻の差し替え)、期限切れの入力を回数に数えないこと、再発行しても入口のトークンが変わらないこと、既存の所属と利用者と端末に影響しないことの試験を追加する
-- [ ] T062 [P] [US4] `backend/tests/test_join_requests.py` を作成する。申請の作成、未処理の重複の防止、参加済みで 200 `already_member`、承認で `member` になること、却下後の再申請、処理済みで 409 `already_decided`、コードの失効後も処理できること、他のグループの申請 ID が 404 になること、申請者に見える情報がグループ名と状態のみであることを確認する
+- [ ] T062 [P] [US4] `backend/tests/test_join_requests.py` を作成する。申請の作成、有効期限内の同じコードで2人以上の管理者が申請できること(FR-012)、未処理の重複の防止、参加済みで 200 `already_member`、承認で `member` になること、却下後の再申請、処理済みで 409 `already_decided`、コードの失効後も処理できること、他のグループの申請 ID が 404 になること、申請者に見える情報がグループ名と状態のみであることを確認する
 - [ ] T063 [P] [US4] `backend/tests/test_memberships.py` を作成する。権限の付与と取り消し、自分の権限の取り消し、最後のオーナーで 409 `last_owner`、所属していない管理者が 404 になることを確認する
 - [ ] T064 [P] [US4] `backend/tests/test_notifications.py` を作成する。`pending_join_requests` がオーナーにのみ実数でメンバーには0であること、`disabled_entries` は `too_many_failures` のみを含み、**管理者用の入口もメンバーを含む全管理者に返す**こと(FR-036)、再発行で消えることを確認する
 - [ ] T065 [P] [US4] `backend/tests/test_concurrency.py` に、2人のオーナーが互いの権限を同時に取り消しても1名が残ること(FR-037)と、参加申請の同時処理で最初の処理だけが有効になることの試験を追加する
@@ -180,7 +180,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T100 [US4] `backend/app/services/entries.py` の入口の表示に、利用者用の `prefilled_url`(`{APP_BASE_URL}/e/<token>?code=<code>`)を追加する。`status` が `active` 以外のときは `null` にする(FR-042、R17)
 - [ ] T069 [US4] `backend/app/routers/entries.py` に `POST /api/groups/{id}/entries/resident/issue`、`resident/disable`(所属)、`admin/issue`、`admin/disable`(オーナー)を実装する
 - [ ] T070 [US4] `backend/app/services/requests.py` に参加申請の作成と承認、却下を実装する。入口の行ロックの中で、コードの照合(T046)、所属の確認、未処理の申請の確認を行う。承認と却下は `UPDATE ... WHERE status='pending'` の更新件数で最初の処理だけを有効にし、承認で `member` の所属を作る
-- [ ] T071 [US4] `backend/app/routers/entries.py` に `POST /api/entries/{token}/join` を実装する。応答は 202 `{group_name, status:"pending"}`、200 `{group_name, status:"already_member"}`、400 `invalid_code`、409 `code_unavailable` とする
+- [ ] T071 [US4] `backend/app/routers/entries.py` に `POST /api/entries/{token}/join` を実装する。応答は 202 `{group_name, status:"pending"}`、200 `{group_name, status:"already_member"}`、400 `invalid_code`、409 `code_unavailable` とする。T045 と同じく、`code` はスキーマで形式を検証せず、形式の誤りも入力ミスに数える
 - [ ] T072 [US4] `backend/app/routers/requests.py` に `GET /api/me/join-requests`、`GET /api/groups/{id}/join-requests`(未処理のみ)、approve、reject を実装し、`backend/app/main.py` に登録する。`requestId` は必ず `{id}` のグループの中で検索する
 - [ ] T073 [US4] `backend/app/services/memberships.py` に役割の変更を実装する。`care_groups` の行をロックして `owner` の人数を数え、対象が最後の1名なら 409 `last_owner` を返す(FR-037)
 - [ ] T074 [US4] `backend/app/routers/groups.py` に `GET /api/groups/{id}/members`、`PUT /api/groups/{id}/members/{adminId}/role`、`GET /api/groups/{id}/notifications` を実装する。通知は未処理の申請と `disabled_reason = too_many_failures` の入口から導出し、専用のテーブルを作らない(R9)
@@ -218,7 +218,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T088 [US5] `backend/app/services/requests.py` に同名の申請の承認と却下を実装する。`UPDATE ... WHERE status='pending'` で最初の処理だけを有効にする(FR-026)。承認では `residents` の行をロックしてから、旧端末の `resident_id` を NULL にした後で申請した端末に設定する(`resident_id` の UNIQUE に違反しない順序にするため)
 - [ ] T089 [US5] `backend/app/routers/requests.py` に `GET /api/groups/{id}/name-requests`(未処理のみ、`[{id, name, created_at}]`)、approve、reject を実装する。権限はオーナーとメンバーの両方とし、`requestId` は必ず `{id}` のグループの中で検索する
 - [ ] T090 [US5] `backend/app/routers/device.py` に `POST /api/device/withdraw` と `POST /api/device/acknowledge` を実装する。どちらも `{entry_token}` を返す。対象の申請がない場合も 200 を返し、同時に承認された場合は次の画面の振り分けに任せる
-- [ ] T091 [P] [US5] `frontend/src/app/(resident)/pending/page.tsx` と `frontend/src/components/PendingWatcher.tsx` を作成する。確認待ちの案内と取り下げを表示し、5秒ごとに状態を再取得して、変わったら振り分ける(R9)
+- [ ] T091 [P] [US5] `frontend/src/app/(resident)/pending/page.tsx` と `frontend/src/components/PendingWatcher.tsx` を作成する。確認待ちの案内と取り下げを表示し、5秒ごとに状態を再取得して、変わったら振り分ける(R9)。確認待ちでない端末が開いた場合も、T051 の関数で移動する
 - [ ] T092 [P] [US5] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` に却下の案内を追加する。`rejected` の端末では、案内を入力欄とともに表示し、開き直しても消さない。送信の直前に `POST /api/device/acknowledge` を呼ぶ
 - [ ] T093 [P] [US5] `frontend/src/app/admin/groups/[id]/requests/page.tsx` に同名の申請の一覧(名前と申請日時)と承認、却下を追加する。メンバーにも表示する
 
@@ -234,7 +234,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T095 [P] `backend/tests/test_permissions.py` を見直し、`contracts/api.md` のすべての API が表にあることと、確認対象から除外した API がないことを確認する
 - [ ] T096 `backend/` と `frontend/` で `ruff check .`、`npm run lint`、`npx tsc --noEmit` を実行し、指摘をすべて解消する
 - [ ] T097 `backend/app/` と `frontend/src/` を見直し、`CLAUDE.md` のコメントの決まり(docstring、TSDoc、`TODO(kikumimi):` の形式)を満たすようにする
-- [ ] T098 `specs/001-admin-auth/quickstart.md` の手順をすべて実行する。起動、自動試験、`npx playwright test e2e/demo.spec.ts --repeat-each=5`、手動のシナリオ1〜5を確認し、`APP_BASE_URL` を LAN のアドレスにしてタブレットから QR で入口を開けることも確認する
+- [ ] T098 `specs/001-admin-auth/quickstart.md` の手順をすべて実行する。起動、自動試験、`npx playwright test e2e/demo.spec.ts --repeat-each=5`、手動のシナリオ1〜5を確認し、`APP_BASE_URL` を LAN のアドレスにしてタブレットとスマホから QR で入口を開けることも確認する。SC-001 と SC-002 は自動試験では測れないので、初めて使う人に操作してもらい、時間を測る
 
 ---
 
@@ -250,16 +250,15 @@ description: "管理者認証と所属管理の実装タスク"
 ### User Story Dependencies
 
 ```text
-Phase 1 → Phase 2 → US1 → US2 ─┬→ US3 ─┐
-                                ├→ US4 ─┼→ Phase 8
-                                └→ US5 ─┘
+Phase 1 → Phase 2 → US1 → US2 ─┬→ US3 ─────────┐
+                                └→ US4 → US5 ───┴→ Phase 8
 ```
 
 - **US1 (P1)**: Foundational のみに依存する
 - **US2 (P1)**: US1 に依存する。入口を持つグループと、コードを確認する手段が必要である
 - **US3 (P2)**: US1 に依存する。試験のデータとして US2 の利用者登録も使う
 - **US4 (P3)**: US1 と、US2 のコードの照合(T046)に依存する
-- **US5 (P3)**: US2 に依存する。申請の作成は US2 の入力処理に含まれるため、US5 は処理と画面を追加する
+- **US5 (P3)**: US2 と US4 に依存する。申請の作成は US2 の入力処理に含まれる。US5 は、US4 で作る `routers/requests.py`、`requests/page.tsx`、通知の API と試験に、同名の申請の処理と画面を追加する
 
 ### Within Each User Story
 
@@ -276,8 +275,8 @@ Phase 1 → Phase 2 → US1 → US2 ─┬→ US3 ─┐
 ### Parallel Opportunities
 
 - 各フェーズの [P] のタスクは同時に進められる
-- US2 の完了後、US3 は US4、US5 と並列に進められる
-- US4 と US5 はバックエンドのサービスの編集が重なる(`services/requests.py`)ので、順に進めることを推奨する
+- US2 の完了後、US3 は US4 → US5 の流れと並列に進められる
+- US5 は US4 のファイルに追加するので、US4 より先には進められない
 
 ---
 
@@ -343,7 +342,7 @@ spec では US1 と US2 がともに P1 である。US1 だけでは利用者の
 
 ### 期限が迫ったときの判断
 
-展示デモで動くことを最優先する(憲法)。US3 までで SC-008 のデモが成立するので、時間が足りなければ US4 と US5 は順に後へ回せる。ただし US2 の同名の申請は US5 がないと処理できないので、デモでは同じ名前を使わない。
+展示デモで動くことを最優先する(憲法)。US3 までで SC-008 のデモが成立するので、時間が足りなければ US4 と US5 は順に後へ回せる。ただし US5 だけを先に作ることはできない。展示用のコード入りの入口(T099〜T102)は US4 に含まれるので、来場者に使ってもらう展示では US4 まで必要になる。ただし US2 の同名の申請は US5 がないと処理できないので、デモでは同じ名前を使わない。
 
 ---
 
