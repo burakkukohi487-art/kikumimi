@@ -171,11 +171,13 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T064 [P] [US4] `backend/tests/test_notifications.py` を作成する。`pending_join_requests` がオーナーにのみ実数でメンバーには0であること、`disabled_entries` は `too_many_failures` のみを含み、**管理者用の入口もメンバーを含む全管理者に返す**こと(FR-036)、再発行で消えることを確認する
 - [ ] T065 [P] [US4] `backend/tests/test_concurrency.py` に、2人のオーナーが互いの権限を同時に取り消しても1名が残ること(FR-037)と、参加申請の同時処理で最初の処理だけが有効になることの試験を追加する
 - [ ] T066 [P] [US4] `backend/tests/test_permissions.py` の表に、entries の issue と disable(resident、admin)、`/api/entries/{token}/join`、join-requests、members、notifications の行を追加する。申請中の管理者が利用者の情報を取得できないこと(SC-011)を確認する
-- [ ] T067 [P] [US4] `frontend/e2e/invites.spec.ts` を作成する。コードと QR の表示、メンバーに管理者用のコードと入口が出ないこと、発行と無効化、参加申請の承認と却下、権限の付与と取り消し、最後のオーナーの拒否の理由の表示を確認する
+- [ ] T067 [P] [US4] `frontend/e2e/invites.spec.ts` を作成する。コードと QR の表示、メンバーに管理者用のコードと入口が出ないこと、発行と無効化、参加申請の承認と却下、権限の付与と取り消し、最後のオーナーの拒否の理由の表示を確認する。コード入りの入口については、開くとコードが入力済みでユーザー名だけで始められること、表示後にアドレスバーからコードが消えること、再発行と無効化の前に注意が出ることを確認する(FR-042)
+- [ ] T099 [P] [US4] `backend/tests/test_entries.py` に、コード入りの入口の試験を追加する。`prefilled_url` が利用者用にのみあり、`status` が `active` のときだけ現在のコードを含むこと、再発行の前の `prefilled_url` のコードが `invalid_code` になり入力ミスに数えられることを確認する(FR-042)
 
 ### Implementation for User Story 4
 
 - [ ] T068 [US4] `backend/app/services/entries.py` に発行と無効化を実装する。発行は `code` を上書きし、`failed_attempts` を0、`disabled_reason` を NULL にして、管理者用のみ `expires_at` を発行から30分後にする。無効化は `code` を NULL、`disabled_reason` を `manual` にする。すでに無効な入口では何も変えず、`too_many_failures` の通知を消さない
+- [ ] T100 [US4] `backend/app/services/entries.py` の入口の表示に、利用者用の `prefilled_url`(`{APP_BASE_URL}/e/<token>?code=<code>`)を追加する。`status` が `active` 以外のときは `null` にする(FR-042、R17)
 - [ ] T069 [US4] `backend/app/routers/entries.py` に `POST /api/groups/{id}/entries/resident/issue`、`resident/disable`(所属)、`admin/issue`、`admin/disable`(オーナー)を実装する
 - [ ] T070 [US4] `backend/app/services/requests.py` に参加申請の作成と承認、却下を実装する。入口の行ロックの中で、コードの照合(T046)、所属の確認、未処理の申請の確認を行う。承認と却下は `UPDATE ... WHERE status='pending'` の更新件数で最初の処理だけを有効にし、承認で `member` の所属を作る
 - [ ] T071 [US4] `backend/app/routers/entries.py` に `POST /api/entries/{token}/join` を実装する。応答は 202 `{group_name, status:"pending"}`、200 `{group_name, status:"already_member"}`、400 `invalid_code`、409 `code_unavailable` とする
@@ -184,6 +186,8 @@ description: "管理者認証と所属管理の実装タスク"
 - [ ] T074 [US4] `backend/app/routers/groups.py` に `GET /api/groups/{id}/members`、`PUT /api/groups/{id}/members/{adminId}/role`、`GET /api/groups/{id}/notifications` を実装する。通知は未処理の申請と `disabled_reason = too_many_failures` の入口から導出し、専用のテーブルを作らない(R9)
 - [ ] T075 [P] [US4] `frontend/src/components/EntryQrCode.tsx` を作成する。`qrcode` パッケージでブラウザ内で生成し、外部サービスへ送らない(R11)
 - [ ] T076 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用と管理者用のリンク、QR、状態、発行、無効化、管理者用の有効期限を追加する。管理者用はオーナーにのみ表示する
+- [ ] T101 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用の「展示用(コード入り)」のリンクと QR を追加する。利用者用の再発行と無効化の前に、それまでのコード入りの QR が使えなくなることを確認のダイアログで表示する(FR-042、R17)
+- [ ] T102 [US4] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` で、`?code=` があればコードを入力済みにし、表示後に `history.replaceState` でアドレスバーからコードを消す。照合は手で入力した場合と同じにする(R17)
 - [ ] T077 [P] [US4] `frontend/src/app/admin/e/[token]/page.tsx` と `frontend/src/components/JoinForm.tsx` を作成する。未ログインならログイン画面へ移動して戻す。入口の種別が違えば 404 の画面を表示する。結果の表示にはグループ名以外のグループの情報を使わない
 - [ ] T078 [P] [US4] `frontend/src/app/admin/groups/[id]/requests/page.tsx` を作成する。オーナーには参加申請の一覧と承認、却下を表示する
 - [ ] T079 [P] [US4] `frontend/src/app/admin/groups/[id]/members/page.tsx` を作成する。メンバーの一覧と権限の付与、取り消しを表示し、`last_owner` の理由を表示する。403 のときは権限がないことを案内する
@@ -226,7 +230,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 **Purpose**: 全体を通した確認と仕上げ
 
-- [ ] T094 [P] `frontend/e2e/demo.spec.ts` を作成する。アカウント登録、グループ作成、利用者の開始、利用者一覧での確認を通しで試し、登録からグループ作成までが3分以内であることも確認する(SC-001、SC-008)
+- [ ] T094 [P] `frontend/e2e/demo.spec.ts` を作成する。アカウント登録、グループ作成、コード入りの入口からの利用者の開始(展示の手順)、利用者一覧での確認を通しで試し、登録からグループ作成までが3分以内であることも確認する(SC-001、SC-008)
 - [ ] T095 [P] `backend/tests/test_permissions.py` を見直し、`contracts/api.md` のすべての API が表にあることと、確認対象から除外した API がないことを確認する
 - [ ] T096 `backend/` と `frontend/` で `ruff check .`、`npm run lint`、`npx tsc --noEmit` を実行し、指摘をすべて解消する
 - [ ] T097 `backend/app/` と `frontend/src/` を見直し、`CLAUDE.md` のコメントの決まり(docstring、TSDoc、`TODO(kikumimi):` の形式)を満たすようにする

@@ -70,6 +70,7 @@
 {
   "resident": {
     "url": "http://192.168.0.10:3000/e/<entry_token>",
+    "prefilled_url": "http://192.168.0.10:3000/e/<entry_token>?code=ab12cd",
     "code": "ab12cd",
     "status": "active",
     "disabled_reason": null
@@ -85,6 +86,8 @@
 ```
 
 `status` は `not_issued`、`active`、`expired`、`disabled` のいずれか。
+
+`prefilled_url` はコード入りの入口(FR-042)で、利用者用にのみ含める。`status` が `active` のときだけ値を持ち、それ以外は `null` とする。
 
 ## 入口からの入力
 
