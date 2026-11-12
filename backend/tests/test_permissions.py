@@ -54,8 +54,59 @@ def same_for_all(value: int | str) -> dict[str, int | str]:
     return dict.fromkeys(ROLES, value)
 
 
+LOGGED_IN = {"outsider", "applicant", "member", "owner"}
+
+
+def logged_in(ok: int) -> dict[str, int | str]:
+    """ログインしていれば誰でも使える API。"""
+    return {
+        role: ok if role in LOGGED_IN else "not_authenticated" for role in ROLES
+    }
+
+
+def members(ok: int) -> dict[str, int | str]:
+    """所属していれば使える API。非所属と申請中には存在を隠す(FR-031、SC-011)。"""
+    return {
+        "anon": "not_authenticated",
+        "outsider": "not_found",
+        "applicant": "not_found",
+        "member": ok,
+        "owner": ok,
+        "device": "not_authenticated",
+    }
+
+
+def owners(ok: int) -> dict[str, int | str]:
+    """オーナーだけが使える API(FR-041)。"""
+    return {**members(ok), "member": "owner_required"}
+
+
+GROUP = {"group_id": "group_id"}
+
 # 各ストーリーで行を追加する
-CASES: list[Case] = []
+CASES: list[Case] = [
+    # --- US1: 管理者アカウント ---
+    Case(
+        "POST",
+        "/api/auth/register",
+        same_for_all(201),
+        body={"email": "new-admin@example.com", "password": "password123"},
+    ),
+    Case(
+        "POST",
+        "/api/auth/login",
+        same_for_all(200),
+        # World の最初の管理者(オーナー)の認証情報
+        body={"email": "admin1@example.com", "password": "password123"},
+    ),
+    Case("POST", "/api/auth/logout", logged_in(204)),
+    Case("GET", "/api/auth/me", logged_in(200)),
+    # --- US1: グループ ---
+    Case("GET", "/api/groups", logged_in(200)),
+    Case("POST", "/api/groups", logged_in(201), body={"name": "新しいグループ"}),
+    Case("GET", "/api/groups/{group_id}", members(200), params=GROUP),
+    Case("GET", "/api/groups/{group_id}/entries", members(200), params=GROUP),
+]
 
 
 class World:
@@ -140,3 +191,16 @@ def test_permission(
         assert response.json() == {"error": {"code": expected}}
     else:
         assert response.status_code == expected, response.text
+
+
+def test_member_cannot_see_admin_entry(
+    factory: Factory, new_client: Callable[[], TestClient]
+) -> None:
+    # 管理者用の入口はオーナーにのみ見せる(FR-039)。画面で隠すだけでなく API でも返さない
+    world = World(factory, new_client)
+    group_id = world.values["group_id"]
+    member = world.clients["member"].get(f"/api/groups/{group_id}/entries").json()
+    owner = world.clients["owner"].get(f"/api/groups/{group_id}/entries").json()
+    assert "admin" not in member
+    assert "admin" in owner
+    assert world.values["admin_token"] not in str(member)
