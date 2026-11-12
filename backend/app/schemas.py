@@ -1,0 +1,122 @@
+"""API の入力と応答の形。
+
+入力の検証の誤りはすべて 422 `validation_error` になる(app/main.py)。
+"""
+
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
+
+
+def _utc_iso(value: datetime) -> str:
+    # DB の日時はタイムゾーンを持たない UTC なので、ブラウザが現地時刻と取り違えないよう Z を付ける
+    return value.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
+
+
+UtcDatetime = Annotated[datetime, PlainSerializer(_utc_iso, return_type=str)]
+
+
+def _normalize_email(value: str) -> str:
+    # 大文字と小文字だけが違うメールアドレスを別人として登録させない(FR-002)
+    value = value.lower()
+    if len(value) > 254:
+        raise ValueError("メールアドレスは254文字以内")
+    return value
+
+
+def _group_name(value: str) -> str:
+    # str.strip は全角の空白も取り除く
+    value = value.strip()
+    if not 1 <= len(value) <= 50:
+        raise ValueError("グループ名は前後の空白を除いて1〜50文字")
+    return value
+
+
+Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
+GroupName = Annotated[str, AfterValidator(_group_name)]
+
+
+class _Input(BaseModel):
+    # 想定外の項目は無視せず拒否し、送信側の誤りに気づけるようにする
+    model_config = ConfigDict(extra="forbid")
+
+
+# ---------- 管理者アカウント ----------
+
+
+class RegisterRequest(_Input):
+    """アカウント登録の入力。"""
+
+    email: Email
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginRequest(_Input):
+    """ログインの入力。
+
+    形式の誤りで 422 を返すと、未登録のメールアドレスの手がかりになりうるので、
+    ここでは形式を検証せず、照合の失敗として 401 にする。
+    """
+
+    email: str = Field(max_length=1000)
+    password: str = Field(max_length=1000)
+
+
+class AdminOut(BaseModel):
+    """ログイン中の管理者。"""
+
+    id: str
+    email: str
+
+
+# ---------- グループ ----------
+
+
+class GroupCreate(_Input):
+    """グループ作成の入力。"""
+
+    name: GroupName
+
+
+class GroupOut(BaseModel):
+    """グループと、そこでの自分の役割。"""
+
+    id: str
+    name: str
+    role: Literal["owner", "member"]
+
+
+# ---------- 入口とコード ----------
+
+EntryStatus = Literal["not_issued", "active", "expired", "disabled"]
+
+
+class ResidentEntryOut(BaseModel):
+    """利用者用の入口。すべての管理者に見せる。"""
+
+    url: str
+    code: str | None
+    status: EntryStatus
+    disabled_reason: Literal["manual", "too_many_failures"] | None
+
+
+class AdminEntryOut(BaseModel):
+    """管理者用の入口。オーナーにのみ見せる(FR-039)。"""
+
+    url: str
+    code: str | None
+    status: EntryStatus
+    expires_at: UtcDatetime | None
+    disabled_reason: Literal["manual", "too_many_failures"] | None
+
+
+class EntriesOut(BaseModel):
+    """グループの入口の一覧。`admin` はオーナーのときだけ含める。
+
+    メンバーには `admin` のキー自体を返さない(contracts/api.md)。画面は
+    キーの有無だけで管理者用の欄を出し分けられる。
+    """
+
+    resident: ResidentEntryOut
+    admin: AdminEntryOut | None = None
