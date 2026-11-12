@@ -79,25 +79,25 @@ description: "管理者認証と所属管理の実装タスク"
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T023 [P] [US1] `backend/tests/test_auth.py` を作成する。登録の検証(メールアドレスの形式、小文字への正規化、重複で 409 `email_taken`、パスワードの8〜128文字)、未登録と誤ったパスワードで同じ 401 `invalid_credentials`、ログアウト後の無効化、時刻の差し替えによる7日の期限、DB にハッシュのみが保存されること、JSON 以外の本文の拒否(R13)を確認する
-- [ ] T024 [P] [US1] `backend/tests/test_groups.py` を作成する。グループ名の前後の空白の除去と1〜50文字、作成者がオーナーになること、利用者用コードありと管理者用コードなしの `group_entries` が同時に作られること、`GET /api/groups` と `GET /api/groups/{id}`、複数所属を確認する
-- [ ] T025 [P] [US1] `backend/tests/test_permissions.py` の表に、auth、`/api/groups`、`/api/groups/{id}`、`GET /api/groups/{id}/entries` の行を追加する。メンバーの応答に `admin` が含まれないことも確認する
+- [X] T023 [P] [US1] `backend/tests/test_auth.py` を作成する。登録の検証(メールアドレスの形式、小文字への正規化、重複で 409 `email_taken`、パスワードの8〜128文字)、未登録と誤ったパスワードで同じ 401 `invalid_credentials`、ログアウト後の無効化、時刻の差し替えによる7日の期限、DB にハッシュのみが保存されること、JSON 以外の本文の拒否(R13)を確認する
+- [X] T024 [P] [US1] `backend/tests/test_groups.py` を作成する。グループ名の前後の空白の除去と1〜50文字、作成者がオーナーになること、利用者用コードありと管理者用コードなしの `group_entries` が同時に作られること、`GET /api/groups` と `GET /api/groups/{id}`、複数所属を確認する
+- [X] T025 [P] [US1] `backend/tests/test_permissions.py` の表に、auth、`/api/groups`、`/api/groups/{id}`、`GET /api/groups/{id}/entries` の行を追加する。メンバーの応答に `admin` が含まれないことも確認する
 - [ ] T026 [P] [US1] `frontend/e2e/admin-auth.spec.ts` を作成する。登録、ログイン、失敗の表示、ログアウト、未ログイン時の `/admin/login?next=...` への移動とログイン後の復帰、`next` に外部 URL(`//evil.example` など)を渡しても外へ移動しないこと、画面を開いた後にログインの Cookie を消して操作するとログイン画面へ移動し、ログイン後に元の画面へ戻ることを確認する
 
 ### Implementation for User Story 1
 
-- [ ] T027 [US1] `backend/app/schemas.py` に認証、グループ、入口の表示のスキーマを定義する。`email` は `EmailStr` で最大254文字として小文字に正規化し、`password` は8〜128文字、グループの `name` は前後の空白を除いて1〜50文字とする
-- [ ] T028 [US1] `backend/app/services/entries.py` に、グループ作成時の入口の作成(利用者用はコードあり、管理者用はコードなし)と、状態(`not_issued`、`active`、`expired`、`disabled`)と URL(`{APP_BASE_URL}/e/<token>`、`{APP_BASE_URL}/admin/e/<token>`)の導出を実装する。コードの生成は `code` の UNIQUE 違反のときに再生成する
-- [ ] T029 [US1] `backend/app/services/memberships.py` にグループの作成を実装する。グループ、オーナーの所属、入口2行を同じトランザクションで作る(FR-007、FR-014)
-- [ ] T030 [US1] `backend/app/routers/auth.py` に register、login、logout、me を実装する。Cookie は HttpOnly、SameSite=Lax、Secure は `COOKIE_SECURE` に従い、Max-Age は7日とする。未登録のメールアドレスでもダミーの検証を行い(R3)、同時登録の UNIQUE 違反も 409 `email_taken` にする
-- [ ] T031 [US1] `backend/app/routers/groups.py` に `GET /api/groups`、`POST /api/groups`、`GET /api/groups/{id}` を実装する
-- [ ] T032 [US1] `backend/app/routers/entries.py` に `GET /api/groups/{id}/entries` を実装し(`admin` はオーナーにのみ含める)、`backend/app/main.py` に auth、groups、entries のルーターを登録する
-- [ ] T033 [US1] `frontend/src/lib/auth.ts` を作成する。`next` をサイト内の相対パスのみ受け付ける `safeNext`(`/` で始まり、`//` と `/\` で始まらない)と、SSR で未ログインなら `/admin/login?next=<元のパス>` へ移動する `requireAdmin(path)` を実装する
-- [ ] T034 [US1] `frontend/src/app/admin/login/page.tsx` と `frontend/src/app/admin/register/page.tsx` を作成する。ログイン失敗では、どちらが誤っているかを明かさない文言を表示し、ログイン後は `safeNext` の先へ移動する
-- [ ] T035 [P] [US1] `frontend/src/app/admin/page.tsx` と `frontend/src/components/LogoutButton.tsx` を作成する。グループの一覧を表示し、所属がなければグループの作成と、招待された入口からの参加を案内する
-- [ ] T036 [P] [US1] `frontend/src/app/admin/groups/new/page.tsx` を作成する。作成後は `/admin/groups/[id]` へ移動する
-- [ ] T037 [P] [US1] `frontend/src/app/admin/groups/[id]/page.tsx` を作成する。グループ名と招待の画面へのリンクを表示し、API が 404 を返したら `notFound()` を呼ぶ。401 は `requireAdmin` でログイン画面へ移動する
-- [ ] T038 [P] [US1] `frontend/src/app/admin/groups/[id]/invites/page.tsx` を作成する。この時点では利用者用の入口のリンクとコードを表示する。発行、無効化、QR は US4 で追加する
+- [X] T027 [US1] `backend/app/schemas.py` に認証、グループ、入口の表示のスキーマを定義する。`email` は `EmailStr` で最大254文字として小文字に正規化し、`password` は8〜128文字、グループの `name` は前後の空白を除いて1〜50文字とする
+- [X] T028 [US1] `backend/app/services/entries.py` に、グループ作成時の入口の作成(利用者用はコードあり、管理者用はコードなし)と、状態(`not_issued`、`active`、`expired`、`disabled`)と URL(`{APP_BASE_URL}/e/<token>`、`{APP_BASE_URL}/admin/e/<token>`)の導出を実装する。コードの生成は `code` の UNIQUE 違反のときに再生成する
+- [X] T029 [US1] `backend/app/services/memberships.py` にグループの作成を実装する。グループ、オーナーの所属、入口2行を同じトランザクションで作る(FR-007、FR-014)
+- [X] T030 [US1] `backend/app/routers/auth.py` に register、login、logout、me を実装する。Cookie は HttpOnly、SameSite=Lax、Secure は `COOKIE_SECURE` に従い、Max-Age は7日とする。未登録のメールアドレスでもダミーの検証を行い(R3)、同時登録の UNIQUE 違反も 409 `email_taken` にする
+- [X] T031 [US1] `backend/app/routers/groups.py` に `GET /api/groups`、`POST /api/groups`、`GET /api/groups/{id}` を実装する
+- [X] T032 [US1] `backend/app/routers/entries.py` に `GET /api/groups/{id}/entries` を実装し(`admin` はオーナーにのみ含める)、`backend/app/main.py` に auth、groups、entries のルーターを登録する
+- [X] T033 [US1] `frontend/src/lib/auth.ts` を作成する。`next` をサイト内の相対パスのみ受け付ける `safeNext`(`/` で始まり、`//` と `/\` で始まらない)と、SSR で未ログインなら `/admin/login?next=<元のパス>` へ移動する `requireAdmin(path)` を実装する
+- [X] T034 [US1] `frontend/src/app/admin/login/page.tsx` と `frontend/src/app/admin/register/page.tsx` を作成する。ログイン失敗では、どちらが誤っているかを明かさない文言を表示し、ログイン後は `safeNext` の先へ移動する
+- [X] T035 [P] [US1] `frontend/src/app/admin/page.tsx` と `frontend/src/components/LogoutButton.tsx` を作成する。グループの一覧を表示し、所属がなければグループの作成と、招待された入口からの参加を案内する
+- [X] T036 [P] [US1] `frontend/src/app/admin/groups/new/page.tsx` を作成する。作成後は `/admin/groups/[id]` へ移動する
+- [X] T037 [P] [US1] `frontend/src/app/admin/groups/[id]/page.tsx` を作成する。グループ名と招待の画面へのリンクを表示し、API が 404 を返したら `notFound()` を呼ぶ。401 は `requireAdmin` でログイン画面へ移動する
+- [X] T038 [P] [US1] `frontend/src/app/admin/groups/[id]/invites/page.tsx` を作成する。この時点では利用者用の入口のリンクとコードを表示する。発行、無効化、QR は US4 で追加する
 
 **Checkpoint**: US1 が単独で動き、利用者用の入口とコードを画面で確認できる
 
