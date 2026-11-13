@@ -1,10 +1,13 @@
 """端末の状態と、同名の申請・参加申請。"""
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.models import Device, NameRequest
-from app.schemas import DeviceStateOut
+from app import clock, errors
+from app.errors import ApiError
+from app.models import Admin, Device, GroupEntry, JoinRequest, Membership, NameRequest
+from app.schemas import DeviceStateOut, JoinResultOut, MyJoinRequestOut, NotificationsOut
+from app.services.entries import check_code, lock_entry
 
 
 def device_state(db: Session, device: Device | None) -> DeviceStateOut:
@@ -44,3 +47,171 @@ def device_state(db: Session, device: Device | None) -> DeviceStateOut:
         # ここに残っているのは最新の申請の却下だけである
         return DeviceStateOut(state="rejected", entry_token=entry_token)
     return DeviceStateOut(state="unregistered", entry_token=entry_token)
+
+
+def create_join_request(db: Session, entry_token: str, code: str, admin: Admin) -> JoinResultOut:
+    """管理者用の入口からの参加申請を処理する(FR-012、FR-013)。
+
+    入口の行ロックの中で、コードの照合、所属の確認、未処理の申請の確認を行う。
+    同じ管理者が同時に送信しても、未処理の申請が重複しないようにするためである。
+
+    Args:
+        db: DB の Session。
+        entry_token: URL の入口のトークン。
+        code: 入力されたコード。
+        admin: 申請する管理者。
+
+    Returns:
+        グループ名と申請の状態。申請者には、それ以外のグループの情報を返さない。
+
+    Raises:
+        ApiError: 404 `not_found`、409 `code_unavailable`、400 `invalid_code`。
+    """
+    entry = lock_entry(db, entry_token, "admin")
+    check_code(db, entry, code)
+    group_name = entry.group.name
+
+    if db.get(Membership, {"group_id": entry.group_id, "admin_id": admin.id}) is not None:
+        # 入力ミスの回数を0に戻した結果を残す
+        db.commit()
+        return JoinResultOut(group_name=group_name, status="already_member")
+
+    pending = db.scalar(
+        select(JoinRequest.id).where(
+            JoinRequest.group_id == entry.group_id,
+            JoinRequest.admin_id == admin.id,
+            JoinRequest.status == "pending",
+        )
+    )
+    if pending is None:
+        db.add(JoinRequest(group_id=entry.group_id, admin_id=admin.id, status="pending"))
+    db.commit()
+    return JoinResultOut(group_name=group_name, status="pending")
+
+
+def decide_join_request(
+    db: Session, group_id: str, request_id: str, decided_by: Admin, *, approve: bool
+) -> None:
+    """参加申請を承認または却下する。
+
+    `UPDATE ... WHERE status='pending'` の更新件数で、最初の処理だけを有効にする(R7)。
+    2人のオーナーが同時に承認と却下を押しても、結果が1つに決まる。
+    コードが失効した後でも処理できる。申請はコードが有効な間に受け付けたものだからである。
+
+    Args:
+        db: DB の Session。
+        group_id: パスのグループの ID。申請は必ずこのグループの中で探す。
+        request_id: 申請の ID。
+        decided_by: 処理するオーナー。
+        approve: 承認なら True、却下なら False。
+
+    Raises:
+        ApiError: 404 `not_found`(このグループの申請ではない)、409 `already_decided`。
+    """
+    updated = db.execute(
+        update(JoinRequest)
+        .where(
+            JoinRequest.id == request_id,
+            JoinRequest.group_id == group_id,
+            JoinRequest.status == "pending",
+        )
+        .values(
+            status="approved" if approve else "rejected",
+            decided_by=decided_by.id,
+            decided_at=clock.utcnow(),
+        )
+    ).rowcount
+    if updated == 0:
+        db.rollback()
+        exists = db.scalar(
+            select(JoinRequest.id).where(
+                JoinRequest.id == request_id, JoinRequest.group_id == group_id
+            )
+        )
+        # 他のグループの申請の ID は、存在しない ID と同じ応答にする(FR-031)
+        if exists is None:
+            raise ApiError(404, errors.NOT_FOUND)
+        raise ApiError(409, errors.ALREADY_DECIDED)
+
+    if approve:
+        admin_id = db.scalar(select(JoinRequest.admin_id).where(JoinRequest.id == request_id))
+        if db.get(Membership, {"group_id": group_id, "admin_id": admin_id}) is None:
+            # 招待で加わった管理者はメンバーから始める。オーナーにするかは別に決める(FR-034)
+            db.add(Membership(group_id=group_id, admin_id=admin_id, role="member"))
+    db.commit()
+
+
+def my_join_requests(db: Session, admin: Admin) -> list[MyJoinRequestOut]:
+    """自分が出した参加申請を、グループごとに最新の1件だけ返す。
+
+    却下の後で申請し直したときに、古い却下と新しい申請を並べて見せないためである。
+
+    Args:
+        db: DB の Session。
+        admin: ログイン中の管理者。
+
+    Returns:
+        申請の一覧。新しいものが先。
+    """
+    rows = db.scalars(
+        select(JoinRequest)
+        .where(JoinRequest.admin_id == admin.id)
+        # 未処理の申請は、同じグループへの処理済みの申請より必ず新しい。作成時刻が
+        # 秒まで同じでも取り違えないよう、未処理を先に並べる
+        .order_by(
+            (JoinRequest.status == "pending").desc(),
+            JoinRequest.created_at.desc(),
+            JoinRequest.decided_at.desc(),
+        )
+    ).all()
+    latest: dict[str, JoinRequest] = {}
+    for row in rows:
+        latest.setdefault(row.group_id, row)
+    return [
+        MyJoinRequestOut(
+            id=r.id, group_name=r.group.name, status=r.status, created_at=r.created_at
+        )
+        for r in sorted(latest.values(), key=lambda r: r.created_at, reverse=True)
+    ]
+
+
+def notifications(db: Session, member: Membership) -> NotificationsOut:
+    """グループの通知を導出する(FR-013、FR-025、FR-036、R9)。
+
+    通知のテーブルは持たない。未処理の申請と無効になった入口から毎回数えるので、
+    処理や再発行が済むと通知は自然に消える。
+
+    Args:
+        db: DB の Session。
+        member: 通知を見る管理者の所属。
+
+    Returns:
+        通知。参加申請の件数は、処理できるオーナーにだけ実数を返す。
+    """
+    pending_join = 0
+    if member.role == "owner":
+        pending_join = db.scalar(
+            select(func.count())
+            .select_from(JoinRequest)
+            .where(JoinRequest.group_id == member.group_id, JoinRequest.status == "pending")
+        )
+    pending_name = db.scalar(
+        select(func.count())
+        .select_from(NameRequest)
+        .where(NameRequest.group_id == member.group_id, NameRequest.status == "pending")
+    )
+    # 入力ミスによる無効化は、管理者用の入口の分もメンバーに知らせる(FR-036)。
+    # 手動の無効化は管理者が自分で行ったことなので、通知しない
+    disabled = set(
+        db.scalars(
+            select(GroupEntry.kind).where(
+                GroupEntry.group_id == member.group_id,
+                GroupEntry.disabled_reason == "too_many_failures",
+            )
+        )
+    )
+    return NotificationsOut(
+        pending_join_requests=pending_join,
+        pending_name_requests=pending_name,
+        disabled_entries=[kind for kind in ("resident", "admin") if kind in disabled],
+    )
