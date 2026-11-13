@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { NoEntryGuide } from "@/components/NoEntryGuide";
 import { ResidentEntryForm } from "@/components/ResidentEntryForm";
 import { deviceDestination, getDeviceState } from "@/lib/device";
+import { residentMessages } from "@/lib/messages";
 import { isStatus, serverGet } from "@/lib/server-api";
 
 /**
@@ -33,8 +34,20 @@ export default async function ResidentEntryPage({
   return (
     <main className="resident">
       <h1>はじめましょう</h1>
-      <p>おなまえと、職員さんに教えてもらったコードを入れてください。</p>
-      <ResidentEntryForm token={token} initialCode={initialCode} />
+      {device.state === "rejected" ? (
+        // 却下の案内。開き直しても、別の名前を送信するまで出し続ける(FR-028)。
+        // 既存の利用者の情報は出さない(FR-030)
+        <p className="resident-notice" role="status">
+          {residentMessages.rejected}。
+        </p>
+      ) : (
+        <p>おなまえと、職員さんに教えてもらったコードを入れてください。</p>
+      )}
+      <ResidentEntryForm
+        token={token}
+        initialCode={initialCode}
+        rejected={device.state === "rejected"}
+      />
     </main>
   );
 }
