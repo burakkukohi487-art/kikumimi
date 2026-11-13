@@ -214,6 +214,20 @@ class Factory:
                 setattr(entry, key, value)
             s.commit()
 
+    def issue_admin_code(self, group: CareGroup, code: str = "adm123") -> GroupEntry:
+        """管理者用のコードを発行した状態にする(30分の期限つき)。"""
+        now = clock.utcnow()
+        self.update_entry(
+            group,
+            "admin",
+            code=code,
+            code_issued_at=now,
+            expires_at=now + timedelta(minutes=30),
+            failed_attempts=0,
+            disabled_reason=None,
+        )
+        return self.entry(group, "admin")
+
     def membership(self, group: CareGroup, admin: Admin, role: str = "member") -> Membership:
         with TestSession() as s:
             m = Membership(group_id=group.id, admin_id=admin.id, role=role)
