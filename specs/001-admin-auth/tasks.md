@@ -230,7 +230,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 **Purpose**: 全体を通した確認と仕上げ
 
-- [ ] T094 [P] `frontend/e2e/demo.spec.ts` を作成する。アカウント登録、グループ作成、コード入りの入口からの利用者の開始(展示の手順)、利用者一覧での確認を通しで試し、登録からグループ作成までが3分以内であることも確認する(SC-001、SC-008)
+- [X] T094 [P] `frontend/e2e/demo.spec.ts` を作成する。アカウント登録、グループ作成、コード入りの入口からの利用者の開始(展示の手順)、利用者一覧での確認を通しで試し、登録からグループ作成までが3分以内であることも確認する(SC-001、SC-008)
 - [ ] T095 [P] `backend/tests/test_permissions.py` を見直し、`contracts/api.md` のすべての API が表にあることと、確認対象から除外した API がないことを確認する
 - [ ] T096 `backend/` と `frontend/` で `ruff check .`、`npm run lint`、`npx tsc --noEmit` を実行し、指摘をすべて解消する
 - [ ] T097 `backend/app/` と `frontend/src/` を見直し、`CLAUDE.md` のコメントの決まり(docstring、TSDoc、`TODO(kikumimi):` の形式)を満たすようにする
