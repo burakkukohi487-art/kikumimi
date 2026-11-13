@@ -109,3 +109,58 @@ export async function startResident(
   });
   return response.status();
 }
+
+/** オーナーとして、管理者用のコードを発行する。 */
+export async function issueAdminCode(
+  context: BrowserContext,
+  groupId: string,
+): Promise<{ url: string; code: string }> {
+  const response = await context.request.post(`/api/groups/${groupId}/entries/admin/issue`);
+  expect(response.status(), await response.text()).toBe(200);
+  const body = (await response.json()) as { url: string; code: string };
+  return { url: body.url, code: body.code };
+}
+
+/** ログイン中の管理者として、管理者用の入口から参加を申請する。 */
+export async function applyToJoin(
+  context: BrowserContext,
+  entryUrl: string,
+  code: string,
+): Promise<number> {
+  const response = await context.request.post(`/api/entries/${tokenOf(entryUrl)}/join`, {
+    data: { code },
+  });
+  return response.status();
+}
+
+/** オーナーとして、未処理の参加申請をすべて承認する。 */
+export async function approveAllJoinRequests(
+  context: BrowserContext,
+  groupId: string,
+): Promise<void> {
+  const base = `/api/groups/${groupId}/join-requests`;
+  const list = await context.request.get(base);
+  expect(list.status(), await list.text()).toBe(200);
+  for (const request of (await list.json()) as { id: string }[]) {
+    const response = await context.request.post(`${base}/${request.id}/approve`);
+    expect(response.status(), await response.text()).toBe(200);
+  }
+}
+
+/**
+ * 別の管理者を登録し、グループのメンバーにする。
+ *
+ * @returns メンバーのコンテキストとメールアドレス。コンテキストは呼び出し側で閉じる。
+ */
+export async function addMember(
+  browser: Browser,
+  owner: BrowserContext,
+  groupId: string,
+): Promise<{ context: BrowserContext; email: string }> {
+  const invite = await issueAdminCode(owner, groupId);
+  const context = await newContext(browser);
+  const { email } = await registerAdmin(context);
+  expect(await applyToJoin(context, invite.url, invite.code)).toBe(202);
+  await approveAllJoinRequests(owner, groupId);
+  return { context, email };
+}
