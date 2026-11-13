@@ -116,7 +116,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T041 [P] [US2] `backend/tests/test_concurrency.py` を作成する。別々のスレッドと Session で、同時の入力ミスが正しく数えられることと、同じ名前の同時登録で利用者が1人しか作られず、残りが申請になること、同じ端末から別々の名前を同時に送信しても利用者と申請が合わせて1件しかできないことを確認する(FR-018、FR-020、FR-035)
 - [X] T042 [P] [US2] `backend/tests/test_permissions.py` の表に、`/api/entries/{token}`、`/api/entries/{token}/resident`、`GET /api/device`、touch、switch の行を追加する
 - [X] T043 [P] [US2] `frontend/e2e/resident-start.spec.ts` を作成する。入力、誤りの表示、エラー後もユーザー名が残ること、再訪で入力なしかつ5秒以内に `/home` が表示されること(SC-003)、1分以内に開始できること(SC-002)、切り替えと取り消し、入口以外と存在しない入口で同じ案内が出て入力欄がないことを確認する
-- [ ] T044 [P] [US2] `frontend/e2e/resident-a11y.spec.ts` を作成する。`/`、`/e/[token]`、`/home` について、本文の実寸が24px以上、ボタンの高さが64px以上、主な操作が1つ、開始の入力欄が2つのみ、タブレットの画面幅で横にはみ出さないことを確認する(FR-022、FR-023)
+- [X] T044 [P] [US2] `frontend/e2e/resident-a11y.spec.ts` を作成する。`/`、`/e/[token]`、`/home` について、本文の実寸が24px以上、ボタンの高さが64px以上、主な操作が1つ、開始の入力欄が2つのみ、タブレットの画面幅で横にはみ出さないことを確認する(FR-022、FR-023)
 
 ### Implementation for User Story 2
 
