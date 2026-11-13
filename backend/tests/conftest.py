@@ -32,6 +32,7 @@ from app.models import (
     GroupEntry,
     JoinRequest,
     Membership,
+    NameRequest,
     Resident,
 )
 
@@ -240,6 +241,20 @@ class Factory:
     ) -> JoinRequest:
         with TestSession() as s:
             r = JoinRequest(group_id=group.id, admin_id=admin.id, status=status)
+            s.add(r)
+            s.commit()
+            return r
+
+    def name_request(
+        self, group: CareGroup, resident: Resident, device: "DeviceInfo", status: str = "pending"
+    ) -> NameRequest:
+        with TestSession() as s:
+            r = NameRequest(
+                group_id=group.id,
+                resident_id=resident.id,
+                device_id=device.device.id,
+                status=status,
+            )
             s.add(r)
             s.commit()
             return r
