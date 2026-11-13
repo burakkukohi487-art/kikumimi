@@ -144,3 +144,53 @@ class TestDisabledEntries:
         other = factory.group(factory.admin(), name="よそのグループ")
         factory.update_entry(other, "resident", code=None, disabled_reason="too_many_failures")
         assert scene.owner_view()["disabled_entries"] == []
+
+
+class TestNameRequests:
+    """同名の申請の通知(FR-025)。"""
+
+    def apply(self, scene: Scene, factory: Factory, name: str = "たろう") -> TestClient:
+        entry = factory.entry(scene.group, "resident")
+        client = scene.new_client()
+        client.post(
+            f"/api/entries/{entry.entry_token}/resident", json={"name": name, "code": entry.code}
+        )
+        return client
+
+    def test_all_admins_see_the_number(self, scene: Scene, factory: Factory) -> None:
+        self.apply(scene, factory)  # 最初の入力は登録になる
+        assert scene.owner_view()["pending_name_requests"] == 0
+
+        self.apply(scene, factory)
+        self.apply(scene, factory)
+        # 参加申請と違い、メンバーにも実数を返す。メンバーも処理できるためである
+        assert scene.owner_view()["pending_name_requests"] == 2
+        assert scene.member_view()["pending_name_requests"] == 2
+
+    @pytest.mark.parametrize("action", ["approve", "reject"])
+    def test_number_goes_down_when_decided(
+        self, scene: Scene, factory: Factory, action: str
+    ) -> None:
+        self.apply(scene, factory)
+        self.apply(scene, factory)
+        base = f"/api/groups/{scene.group.id}/name-requests"
+        request_id = scene.member_client.get(base).json()[0]["id"]
+
+        assert scene.member_client.post(f"{base}/{request_id}/{action}").status_code == 200
+        assert scene.owner_view()["pending_name_requests"] == 0
+
+    def test_number_goes_down_when_withdrawn(self, scene: Scene, factory: Factory) -> None:
+        self.apply(scene, factory)
+        device = self.apply(scene, factory)
+        assert scene.owner_view()["pending_name_requests"] == 1
+
+        device.post("/api/device/withdraw")
+        assert scene.owner_view()["pending_name_requests"] == 0
+
+    def test_requests_of_other_groups_are_not_counted(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        other = factory.group(factory.admin(), name="よそのグループ")
+        resident = factory.resident(other, "たろう")
+        factory.name_request(other, resident, factory.device(other))
+        assert scene.owner_view()["pending_name_requests"] == 0
