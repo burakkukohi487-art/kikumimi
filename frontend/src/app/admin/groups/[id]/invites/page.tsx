@@ -1,9 +1,46 @@
 import { AdminHeader } from "@/components/AdminHeader";
+import { EntryCodeActions } from "@/components/EntryCodeActions";
+import { EntryQrCode } from "@/components/EntryQrCode";
 import { GroupNav } from "@/components/GroupNav";
 import { adminGet, requireAdmin } from "@/lib/auth";
-import type { Entries, Group } from "@/lib/types";
+import type { DisabledReason, Entries, EntryStatus, Group } from "@/lib/types";
 
-/** 招待コードの画面。利用者用の入口とコードを表示する。 */
+const STATUS_LABEL: Record<EntryStatus, string> = {
+  not_issued: "未発行",
+  active: "有効",
+  expired: "期限切れ",
+  disabled: "無効",
+};
+
+const timeFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  month: "numeric",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+/** コードの状態と、使えないときの理由。 */
+function CodeStatus({ status, reason }: { status: EntryStatus; reason: DisabledReason }) {
+  return (
+    <>
+      <p>
+        状態: <strong>{STATUS_LABEL[status]}</strong>
+      </p>
+      {reason === "too_many_failures" && (
+        <p className="admin-notice">
+          コードの入力ミスが5回続いたため、無効になりました。再発行すると、また使えるようになります。
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * 招待コードの画面。入口のリンクと QR、コードを表示し、発行と無効化を行う。
+ *
+ * 管理者用の入口は、API がオーナーにだけ返す(FR-039)。ここではその有無で出し分ける。
+ */
 export default async function InvitesPage({ params }: PageProps<"/admin/groups/[id]/invites">) {
   const { id } = await params;
   const path = `/admin/groups/${id}/invites`;
@@ -11,6 +48,7 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
   const groupApi = `/api/groups/${encodeURIComponent(id)}`;
   const group = await adminGet<Group>(groupApi, path);
   const entries = await adminGet<Entries>(`${groupApi}/entries`, path);
+  const { resident, admin } = entries;
 
   return (
     <main className="admin">
@@ -23,13 +61,60 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
         <p className="admin-muted">
           利用者の端末でこのリンクを開き、ユーザー名とコードを入力すると利用を始められます。
         </p>
+        <CodeStatus status={resident.status} reason={resident.disabled_reason} />
         <p>
-          リンク: <span className="admin-url">{entries.resident.url}</span>
+          コード: <span className="admin-code">{resident.code ?? "(なし)"}</span>
         </p>
         <p>
-          コード: <span className="admin-code">{entries.resident.code ?? "(なし)"}</span>
+          リンク: <span className="admin-url">{resident.url}</span>
         </p>
+        <EntryQrCode value={resident.url} label="利用者用の入口の QR コード" />
+        <EntryCodeActions groupId={group.id} kind="resident" hasCode={resident.code !== null} />
+
+        <h3 id="prefilled-entry">展示用(コード入り)</h3>
+        {resident.prefilled_url ? (
+          <>
+            <p className="admin-muted">
+              コードを入力済みにして開く入口です。ユーザー名を入れるだけで始められます。
+              コードを再発行または無効にすると使えなくなるので、印刷せずに画面で見せることをおすすめします。
+            </p>
+            <p>
+              リンク: <span className="admin-url">{resident.prefilled_url}</span>
+            </p>
+            <EntryQrCode
+              value={resident.prefilled_url}
+              label="展示用(コード入り)の入口の QR コード"
+            />
+          </>
+        ) : (
+          <p className="admin-muted">コードを発行すると、コード入りの入口を表示します。</p>
+        )}
       </section>
+
+      {admin && (
+        <section className="admin-card" aria-labelledby="admin-entry">
+          <h2 id="admin-entry">管理者用の入口</h2>
+          <p className="admin-muted">
+            招待する管理者にリンクとコードを伝えます。コードは発行から30分だけ使えます。
+            申請が届いたら、申請の画面で承認してください。
+          </p>
+          <CodeStatus status={admin.status} reason={admin.disabled_reason} />
+          <p>
+            コード: <span className="admin-code">{admin.code ?? "(なし)"}</span>
+          </p>
+          {admin.expires_at && admin.status !== "disabled" && (
+            <p>
+              有効期限: {timeFormat.format(new Date(admin.expires_at))}
+              {admin.status === "expired" && "(過ぎています)"}
+            </p>
+          )}
+          <p>
+            リンク: <span className="admin-url">{admin.url}</span>
+          </p>
+          <EntryQrCode value={admin.url} label="管理者用の入口の QR コード" />
+          <EntryCodeActions groupId={group.id} kind="admin" hasCode={admin.code !== null} />
+        </section>
+      )}
     </main>
   );
 }

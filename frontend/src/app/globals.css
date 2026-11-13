@@ -294,3 +294,29 @@ body {
   gap: 8px;
   align-items: center;
 }
+
+.admin h3 {
+  font-size: 17px;
+  margin: 12px 0 0;
+}
+
+.admin-card p,
+.admin-card ul {
+  margin: 0;
+}
+
+/* QR は別の端末のカメラで読み取るので、背景を白にして余白を確保する */
+.admin-qr {
+  display: block;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.admin-notice-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

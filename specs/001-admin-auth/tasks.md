@@ -185,8 +185,8 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T073 [US4] `backend/app/services/memberships.py` に役割の変更を実装する。`care_groups` の行をロックして `owner` の人数を数え、対象が最後の1名なら 409 `last_owner` を返す(FR-037)
 - [X] T074 [US4] `backend/app/routers/groups.py` に `GET /api/groups/{id}/members`、`PUT /api/groups/{id}/members/{adminId}/role`、`GET /api/groups/{id}/notifications` を実装する。通知は未処理の申請と `disabled_reason = too_many_failures` の入口から導出し、専用のテーブルを作らない(R9)
 - [X] T075 [P] [US4] `frontend/src/components/EntryQrCode.tsx` を作成する。`qrcode` パッケージでブラウザ内で生成し、外部サービスへ送らない(R11)
-- [ ] T076 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用と管理者用のリンク、QR、状態、発行、無効化、管理者用の有効期限を追加する。管理者用はオーナーにのみ表示する
-- [ ] T101 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用の「展示用(コード入り)」のリンクと QR を追加する。利用者用の再発行と無効化の前に、それまでのコード入りの QR が使えなくなることを確認のダイアログで表示する(FR-042、R17)
+- [X] T076 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用と管理者用のリンク、QR、状態、発行、無効化、管理者用の有効期限を追加する。管理者用はオーナーにのみ表示する
+- [X] T101 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用の「展示用(コード入り)」のリンクと QR を追加する。利用者用の再発行と無効化の前に、それまでのコード入りの QR が使えなくなることを確認のダイアログで表示する(FR-042、R17)
 - [ ] T102 [US4] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` で、`?code=` があればコードを入力済みにし、表示後に `history.replaceState` でアドレスバーからコードを消す。照合は手で入力した場合と同じにする(R17)
 - [ ] T077 [P] [US4] `frontend/src/app/admin/e/[token]/page.tsx` と `frontend/src/components/JoinForm.tsx` を作成する。未ログインならログイン画面へ移動して戻す。入口の種別が違えば 404 の画面を表示する。結果の表示にはグループ名以外のグループの情報を使わない
 - [ ] T078 [P] [US4] `frontend/src/app/admin/groups/[id]/requests/page.tsx` を作成する。オーナーには参加申請の一覧と承認、却下を表示する
