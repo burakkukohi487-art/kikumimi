@@ -3,10 +3,18 @@
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from app.deps import CurrentAdmin, CurrentMembership, Db
-from app.models import CareGroup, Membership, Resident
-from app.schemas import GroupCreate, GroupOut, ResidentOut
-from app.services.memberships import create_group
+from app.deps import CurrentAdmin, CurrentMembership, Db, OwnerMembership
+from app.models import Admin, CareGroup, Membership, Resident
+from app.schemas import (
+    GroupCreate,
+    GroupOut,
+    MemberOut,
+    NotificationsOut,
+    ResidentOut,
+    RoleUpdate,
+)
+from app.services.memberships import change_role, create_group
+from app.services.requests import notifications
 
 router = APIRouter(prefix="/api/groups", tags=["groups"])
 
@@ -49,3 +57,34 @@ def list_residents(member: CurrentMembership, db: Db) -> list[ResidentOut]:
         .order_by(Resident.created_at, Resident.id)
     )
     return [ResidentOut(id=r.id, name=r.name, created_at=r.created_at) for r in rows]
+
+
+@router.get("/{group_id}/notifications")
+def get_notifications(member: CurrentMembership, db: Db) -> NotificationsOut:
+    """管理画面に出す通知を返す。画面は30秒ごとに取得し直す(R9)。"""
+    return notifications(db, member)
+
+
+@router.get("/{group_id}/members")
+def list_members(owner: OwnerMembership, db: Db) -> list[MemberOut]:
+    """グループに所属する管理者を、所属した順に返す。"""
+    rows = db.execute(
+        select(Membership, Admin.email)
+        .join(Admin, Admin.id == Membership.admin_id)
+        .where(Membership.group_id == owner.group_id)
+        .order_by(Membership.created_at, Admin.email)
+    )
+    return [MemberOut(admin_id=m.admin_id, email=email, role=m.role) for m, email in rows]
+
+
+@router.put("/{group_id}/members/{admin_id}/role")
+def put_member_role(
+    admin_id: str, body: RoleUpdate, owner: OwnerMembership, db: Db
+) -> MemberOut:
+    """所属する管理者にオーナー権限を付与、または取り消す(FR-034)。
+
+    自分の権限も取り消せるが、最後のオーナーの権限は取り消せない(FR-037)。
+    """
+    change_role(db, owner.group_id, owner.admin_id, admin_id, body.role)
+    email = db.scalar(select(Admin.email).where(Admin.id == admin_id))
+    return MemberOut(admin_id=admin_id, email=email, role=body.role)
