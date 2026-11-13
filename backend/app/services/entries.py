@@ -10,20 +10,26 @@
 | disabled | `code` が NULL、`disabled_reason` あり |
 """
 
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import clock
+from app import clock, errors
 from app.config import get_settings
-from app.models import EntryKind, GroupEntry
+from app.errors import ApiError
+from app.models import Device, EntryKind, GroupEntry, NameRequest, Resident
 from app.schemas import AdminEntryOut, EntryStatus, ResidentEntryOut
-from app.security import new_code, new_entry_token
+from app.security import hash_token, new_code, new_entry_token, new_token
 
 # 36の6乗(約22億)通りなので重複はほぼ起きないが、起きても作り直せるよう余裕を持たせる
 _CODE_RETRIES = 10
+
+# 連続でこの回数だけ誤ると、コードを無効にする(FR-035)
+MAX_FAILED_ATTEMPTS = 5
 
 
 def assign_new_code(db: Session, entry: GroupEntry) -> None:
@@ -149,3 +155,204 @@ def admin_entry_view(entry: GroupEntry) -> AdminEntryOut:
         expires_at=entry.expires_at,
         disabled_reason=entry.disabled_reason,
     )
+
+
+def lock_entry(db: Session, token: str, kind: EntryKind) -> GroupEntry:
+    """入口の行をロックして返す。
+
+    同じ入口への入力を1件ずつ処理するためである。入力ミスの回数、同名の判定、
+    申請の重複の確認を、ロックの中で最新の値に対して行える(R7)。
+
+    Args:
+        db: DB の Session。
+        token: URL の入口のトークン。
+        kind: 期待する入口の種別。
+
+    Returns:
+        ロックした入口。トランザクションが終わるまでロックを保つ。
+
+    Raises:
+        ApiError: 404 `not_found`。入口が存在しないか、種別が違う場合。
+    """
+    entry = db.scalar(
+        select(GroupEntry)
+        .where(GroupEntry.entry_token == token, GroupEntry.kind == kind)
+        .with_for_update()
+        # 同じ Session で先に読んだ値が残っていても、ロックの後の最新の値に置き換える
+        .execution_options(populate_existing=True)
+    )
+    if entry is None:
+        raise ApiError(404, errors.NOT_FOUND)
+    return entry
+
+
+def check_code(db: Session, entry: GroupEntry, code: str) -> None:
+    """ロックした入口に対して、入力されたコードを照合する(FR-035)。
+
+    一致しなければ回数を増やし、連続5回目でコードを無効にする。回数の更新は、
+    エラーを返す前に commit する。エラーの応答ではトランザクションがロールバックされ、
+    回数が残らないと何度でも試せてしまうためである。
+
+    Args:
+        db: DB の Session。
+        entry: `lock_entry` でロックした入口。
+        code: 入力されたコード。形式は問わない。
+
+    Raises:
+        ApiError: 409 `code_unavailable`(有効なコードがない、または今回の誤りで無効に
+            なった)、400 `invalid_code`(コードの誤り)。
+    """
+    # 未発行、期限切れ、無効の間は照合しない。回数にも数えない
+    if entry_status(entry) != "active":
+        raise ApiError(409, errors.CODE_UNAVAILABLE)
+
+    # コードは小文字で発行するので、大文字で入力されても受け付ける
+    if code.lower() == entry.code:
+        entry.failed_attempts = 0
+        return
+
+    entry.failed_attempts += 1
+    disabled = entry.failed_attempts >= MAX_FAILED_ATTEMPTS
+    if disabled:
+        entry.code = None
+        entry.disabled_reason = "too_many_failures"
+    db.commit()
+    if disabled:
+        raise ApiError(409, errors.CODE_UNAVAILABLE)
+    raise ApiError(400, errors.INVALID_CODE)
+
+
+@dataclass
+class ResidentStart:
+    """利用者の入力の結果。
+
+    Attributes:
+        state: 新しい名前で登録したら `registered`、同名があり申請を作ったら `pending`。
+        name: 登録したユーザー名。申請のときは None(既存の利用者の情報を返さないため)。
+        device: 結びつけた、または申請した端末。
+        token: 新しく発行した端末のトークン。既存の端末を使ったときは None。
+    """
+
+    state: Literal["registered", "pending"]
+    name: str | None
+    device: Device
+    token: str | None
+
+
+def _lock_device(db: Session, token: str | None) -> Device | None:
+    """Cookie の端末をロックして返す。期限を過ぎた端末は、ないものとして扱う。
+
+    入口のロックだけでは、同じ端末が別々のグループの入口へ同時に送信したときに
+    重複を防げないので、端末の行もロックする。
+    """
+    if not token:
+        return None
+    device = db.scalar(
+        select(Device)
+        .where(Device.token_hash == hash_token(token))
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if device is None:
+        return None
+    if device.expires_at is not None and device.expires_at <= clock.utcnow():
+        return None
+    return device
+
+
+def _has_pending_request(db: Session, device: Device) -> bool:
+    return (
+        db.scalar(
+            select(NameRequest.id)
+            .where(NameRequest.device_id == device.id, NameRequest.status == "pending")
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def start_resident(
+    db: Session, entry_token: str, name: str, code: str, device_token: str | None
+) -> ResidentStart:
+    """入口からの利用者の入力を処理する(FR-017〜020)。
+
+    順序は data-model.md の「入口からの入力(利用者)」のとおり。端末の確認は必ず
+    入口のロックの中で行う。同じ端末から同時に送信されても、利用者や申請が
+    重複しないようにするためである(FR-020)。
+
+    Args:
+        db: DB の Session。
+        entry_token: URL の入口のトークン。
+        name: 検証済みのユーザー名。
+        code: 入力されたコード。
+        device_token: 端末の Cookie の値。なければ None。
+
+    Returns:
+        入力の結果。
+
+    Raises:
+        ApiError: 404 `not_found`、409 `device_busy`、409 `code_unavailable`、
+            400 `invalid_code`。
+    """
+    entry = lock_entry(db, entry_token, "resident")
+
+    device = _lock_device(db, device_token)
+    # コードの照合より先に確かめる。使用中の端末からの入力を入力ミスに数えないため
+    if device is not None and (device.resident_id is not None or _has_pending_request(db, device)):
+        raise ApiError(409, errors.DEVICE_BUSY)
+
+    check_code(db, entry, code)
+
+    now = clock.utcnow()
+    token: str | None = None
+    if device is None:
+        token = new_token()
+        ttl = get_settings().device_ttl_minutes
+        device = Device(
+            token_hash=hash_token(token),
+            last_entry_id=entry.id,
+            # 有効期間は作成時に決め、あとから延長しない(FR-019、R5)
+            expires_at=now + timedelta(minutes=ttl) if ttl is not None else None,
+        )
+        db.add(device)
+        db.flush()
+    else:
+        device.last_entry_id = entry.id
+        device.last_seen_at = now
+        # 新しく入力したので、以前の却下の案内は役目を終えている。確認済みにしておかないと、
+        # あとで申請を取り下げたときなどに、古い案内がもう一度出てしまう
+        db.execute(
+            update(NameRequest)
+            .where(
+                NameRequest.device_id == device.id,
+                NameRequest.status == "rejected",
+                NameRequest.acknowledged_at.is_(None),
+            )
+            .values(acknowledged_at=now)
+        )
+
+    # 同じグループへの登録はすべてこの入口のロックを通るので、ここで見つからなければ
+    # 同名の利用者が同時に作られることはない(FR-018)
+    existing = db.scalar(
+        select(Resident).where(Resident.group_id == entry.group_id, Resident.name == name)
+    )
+    if existing is None:
+        resident = Resident(group_id=entry.group_id, name=name)
+        db.add(resident)
+        db.flush()
+        device.resident_id = resident.id
+        result = ResidentStart("registered", resident.name, device, token)
+    else:
+        # 本人が端末を替えたのか、同じ名前の別人なのかは、システムには分からない。
+        # 既存の利用者には結びつけず、管理者の確認を待つ(SC-007)
+        db.add(
+            NameRequest(
+                group_id=entry.group_id,
+                resident_id=existing.id,
+                device_id=device.id,
+                status="pending",
+            )
+        )
+        result = ResidentStart("pending", None, device, token)
+    db.commit()
+    return result
