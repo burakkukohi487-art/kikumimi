@@ -2,14 +2,19 @@ import Link from "next/link";
 
 import { AdminHeader } from "@/components/AdminHeader";
 import { adminGet, requireAdmin } from "@/lib/auth";
-import type { Group } from "@/lib/types";
+import type { Group, MyJoinRequest } from "@/lib/types";
 
 const ROLE_LABEL = { owner: "オーナー", member: "メンバー" } as const;
 
-/** 管理画面のトップ。所属するグループの一覧を表示する。 */
+/** 管理画面のトップ。所属するグループの一覧と、自分の参加申請の状態を表示する。 */
 export default async function AdminHome() {
   const me = await requireAdmin("/admin");
-  const groups = await adminGet<Group[]>("/api/groups", "/admin");
+  const [groups, joinRequests] = await Promise.all([
+    adminGet<Group[]>("/api/groups", "/admin"),
+    adminGet<MyJoinRequest[]>("/api/me/join-requests", "/admin"),
+  ]);
+  // 承認された申請は、グループの一覧に出るので、ここには出さない
+  const waiting = joinRequests.filter((request) => request.status !== "approved");
 
   return (
     <main className="admin">
@@ -33,6 +38,23 @@ export default async function AdminHome() {
             </li>
           ))}
         </ul>
+      )}
+
+      {waiting.length > 0 && (
+        <section className="admin-card" aria-labelledby="my-join-requests">
+          <h2 id="my-join-requests">参加の申請</h2>
+          {/* 承認されるまで、グループへのリンクは出さない。開いても 404 になるだけである */}
+          <ul>
+            {waiting.map((request) => (
+              <li key={request.id}>
+                「{request.group_name}」:{" "}
+                {request.status === "pending"
+                  ? "確認待ち(オーナーが承認すると、グループを開けるようになります)"
+                  : "却下されました(オーナーに新しい招待コードをもらうと、もう一度申請できます)"}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <p>
