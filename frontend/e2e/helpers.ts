@@ -164,3 +164,43 @@ export async function addMember(
   await approveAllJoinRequests(owner, groupId);
   return { context, email };
 }
+
+/** 管理者として、未処理の同名の申請をすべて承認または却下する。処理した件数を返す。 */
+export async function decideNameRequests(
+  context: BrowserContext,
+  groupId: string,
+  action: "approve" | "reject",
+): Promise<number> {
+  const base = `/api/groups/${groupId}/name-requests`;
+  const list = await context.request.get(base);
+  expect(list.status(), await list.text()).toBe(200);
+  const requests = (await list.json()) as { id: string }[];
+  for (const request of requests) {
+    const response = await context.request.post(`${base}/${request.id}/${action}`);
+    expect(response.status(), await response.text()).toBe(200);
+  }
+  return requests.length;
+}
+
+/**
+ * 管理者がグループを作り、1人の利用者が登録済みの状態にする。
+ *
+ * 同じ名前を別の端末から入力すると、同名の申請になる。
+ * 管理者と、登録済みの利用者の端末のコンテキストは、呼び出し側で閉じる。
+ */
+export async function setupGroupWithResident(browser: Browser): Promise<{
+  admin: BrowserContext;
+  firstDevice: BrowserContext;
+  group: Group;
+  entryPath: string;
+  code: string;
+  name: string;
+}> {
+  const admin = await newContext(browser);
+  const { group, entries } = await setupGroup(admin);
+  const name = uniqueName();
+  const firstDevice = await newContext(browser);
+  const code = entries.resident.code!;
+  expect(await startResident(firstDevice, entries.resident.url, name, code)).toBe(201);
+  return { admin, firstDevice, group, entryPath: pathOf(entries.resident.url), code, name };
+}
