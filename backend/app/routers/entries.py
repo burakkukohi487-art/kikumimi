@@ -6,16 +6,34 @@ from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
 
 from app import errors
-from app.deps import DEVICE_COOKIE, CurrentMembership, Db, set_device_cookie
+from app.deps import (
+    DEVICE_COOKIE,
+    CurrentAdmin,
+    CurrentMembership,
+    Db,
+    OwnerMembership,
+    set_device_cookie,
+)
 from app.errors import ApiError
 from app.models import GroupEntry
-from app.schemas import DeviceStateOut, EntryInfoOut, ResidentStartRequest
+from app.schemas import (
+    AdminEntryOut,
+    DeviceStateOut,
+    EntryInfoOut,
+    JoinRequestCreate,
+    JoinResultOut,
+    ResidentEntryOut,
+    ResidentStartRequest,
+)
 from app.services.entries import (
     admin_entry_view,
+    disable_code,
     get_entries,
+    issue_code,
     resident_entry_view,
     start_resident,
 )
+from app.services.requests import create_join_request
 
 router = APIRouter(tags=["entries"])
 
@@ -32,6 +50,49 @@ def list_entries(member: CurrentMembership, db: Db) -> dict[str, Any]:
     if member.role == "owner":
         body["admin"] = admin_entry_view(entries["admin"]).model_dump(mode="json")
     return body
+
+
+@router.post("/api/groups/{group_id}/entries/resident/issue")
+def issue_resident_code(member: CurrentMembership, db: Db) -> ResidentEntryOut:
+    """利用者用のコードを発行し直す。それまでのコードは使えなくなる(FR-015)。
+
+    メンバーも行える。利用者の登録は日々の業務で、オーナーがいないと進まないのでは困るためである。
+    """
+    return resident_entry_view(issue_code(db, member.group_id, "resident"))
+
+
+@router.post("/api/groups/{group_id}/entries/resident/disable")
+def disable_resident_code(member: CurrentMembership, db: Db) -> ResidentEntryOut:
+    """利用者用のコードを無効にする(FR-016)。"""
+    return resident_entry_view(disable_code(db, member.group_id, "resident"))
+
+
+@router.post("/api/groups/{group_id}/entries/admin/issue")
+def issue_admin_code(owner: OwnerMembership, db: Db) -> AdminEntryOut:
+    """管理者用のコードを発行する。30分だけ使える(FR-011)。
+
+    管理者を増やすことは利用者の情報を見られる人を増やすことなので、オーナーに限る(FR-041)。
+    """
+    return admin_entry_view(issue_code(db, owner.group_id, "admin"))
+
+
+@router.post("/api/groups/{group_id}/entries/admin/disable")
+def disable_admin_code(owner: OwnerMembership, db: Db) -> AdminEntryOut:
+    """管理者用のコードを無効にする(FR-016)。"""
+    return admin_entry_view(disable_code(db, owner.group_id, "admin"))
+
+
+@router.post("/api/entries/{token}/join")
+def post_join(
+    token: str, body: JoinRequestCreate, admin: CurrentAdmin, response: Response, db: Db
+) -> JoinResultOut:
+    """管理者が、管理者用の入口からグループへの参加を申請する(FR-012)。
+
+    申請を受け付けたら 202、すでに所属していれば 200 を返す。所属はオーナーの承認で決まる。
+    """
+    result = create_join_request(db, token, body.code, admin)
+    response.status_code = 200 if result.status == "already_member" else 202
+    return result
 
 
 @router.get("/api/entries/{token}")
