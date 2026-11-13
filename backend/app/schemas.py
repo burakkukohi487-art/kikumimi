@@ -3,6 +3,7 @@
 入力の検証の誤りはすべて 422 `validation_error` になる(app/main.py)。
 """
 
+import unicodedata
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
@@ -33,8 +34,19 @@ def _group_name(value: str) -> str:
     return value
 
 
+def _resident_name(value: str) -> str:
+    # 見た目が同じ名前を別人として登録させないよう、合成済みの形(NFC)にそろえてから比べる。
+    # NFKC にはしない。半角カナと全角カナなどの同一視は要件にないためである(R10)
+    value = unicodedata.normalize("NFC", value).strip()
+    # len は文字数(コードポイント)を数える。DB の VARCHAR(20) の数え方と同じ
+    if not 1 <= len(value) <= 20:
+        raise ValueError("ユーザー名は前後の空白を除いて1〜20文字")
+    return value
+
+
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
 GroupName = Annotated[str, AfterValidator(_group_name)]
+ResidentName = Annotated[str, AfterValidator(_resident_name)]
 
 
 class _Input(BaseModel):
@@ -120,3 +132,40 @@ class EntriesOut(BaseModel):
 
     resident: ResidentEntryOut
     admin: AdminEntryOut | None = None
+
+
+# ---------- 入口からの入力と端末 ----------
+
+
+class EntryInfoOut(BaseModel):
+    """入口の種別。グループ名など、グループを特定できる情報は返さない(FR-040)。"""
+
+    kind: Literal["resident", "admin"]
+
+
+class ResidentStartRequest(_Input):
+    """利用者の利用開始の入力。
+
+    `code` は形式を検証しない。形式の誤りを 422 にすると入力ミスに数えられず、
+    総当たりを5回で止める仕組み(FR-035)をすり抜けられるためである。
+    """
+
+    name: ResidentName
+    code: str
+
+
+class DeviceStateOut(BaseModel):
+    """端末の状態。状態に応じた項目だけを返す(contracts/api.md)。
+
+    確認待ちと却下では、既存の利用者の情報を返さない(FR-030)。
+    """
+
+    state: Literal["none", "registered", "pending", "rejected", "unregistered"]
+    name: str | None = None
+    entry_token: str | None = None
+
+
+class EntryTokenOut(BaseModel):
+    """端末が最後に使った入口。解除の後に、同じ入口の入力画面へ戻すために返す。"""
+
+    entry_token: str

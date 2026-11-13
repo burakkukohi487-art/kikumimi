@@ -120,7 +120,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 ### Implementation for User Story 2
 
-- [ ] T045 [US2] `backend/app/schemas.py` に利用者の入力と端末の応答のスキーマを追加する。`name` は Unicode NFC に正規化して前後の空白(全角を含む)を除き、1〜20文字を検証する(R10)。`code` は形式で 422 にせず文字列のまま受け取る。形式の誤りも入力ミスに数えるためである
+- [X] T045 [US2] `backend/app/schemas.py` に利用者の入力と端末の応答のスキーマを追加する。`name` は Unicode NFC に正規化して前後の空白(全角を含む)を除き、1〜20文字を検証する(R10)。`code` は形式で 422 にせず文字列のまま受け取る。形式の誤りも入力ミスに数えるためである
 - [ ] T046 [US2] `backend/app/services/entries.py` に、`SELECT ... FOR UPDATE` でロックした入口に対するコードの照合を実装する。入力を小文字にして比較し、有効でなければ 409 `code_unavailable`、不一致なら回数を増やして5回目に `code` を NULL、`disabled_reason` を `too_many_failures` にする(FR-035)。**回数の更新はエラーを返す前に commit する**(エラーの応答でロールバックされると回数が消えるため)。一致したら回数を0に戻す
 - [ ] T047 [US2] `backend/app/services/entries.py` に利用者の入力の処理を実装する。順序は名前の検証、入口の行のロック、端末が登録済みまたは確認待ちなら 409 `device_busy`(入力ミスに数えない)、T046 の照合、同名の確認とする。端末の確認は必ずロックの中で行う(同じ端末から同時に送信されても、利用者や申請が重複しないようにするため)。同名がなければ利用者を作成して端末に結びつけ、同名があれば `name_requests` に申請を作る。端末がないか期限を過ぎていれば、トークンを発行して新しく作成し、`last_entry_id` を今回の入口にする(R4)。`DEVICE_TTL_MINUTES` を設定していれば、`expires_at` を作成時刻にその分を足した値にする。あとから延長しない(R5)
 - [ ] T048 [US2] `backend/app/services/requests.py` に端末の状態の判定を実装する。data-model.md の順(none、registered、pending、rejected、unregistered)で判定し、`expires_at` を過ぎた端末は `none` にする。確認待ちと却下の応答に既存の利用者の情報を含めない(FR-030)
