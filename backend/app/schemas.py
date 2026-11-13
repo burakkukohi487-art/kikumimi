@@ -99,6 +99,14 @@ class GroupOut(BaseModel):
     role: Literal["owner", "member"]
 
 
+class ResidentOut(BaseModel):
+    """利用者一覧の1行。見守りに必要なユーザー名と登録日だけを返す。"""
+
+    id: str
+    name: str
+    created_at: UtcDatetime
+
+
 # ---------- 入口とコード ----------
 
 EntryStatus = Literal["not_issued", "active", "expired", "disabled"]

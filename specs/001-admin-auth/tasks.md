@@ -149,7 +149,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 ### Implementation for User Story 3
 
-- [ ] T058 [US3] `backend/app/routers/groups.py` に `GET /api/groups/{id}/residents` を実装する。応答は `[{id, name, created_at}]` のみとする
+- [X] T058 [US3] `backend/app/routers/groups.py` に `GET /api/groups/{id}/residents` を実装する。応答は `[{id, name, created_at}]` のみとする
 - [ ] T059 [P] [US3] `frontend/src/components/GroupSwitcher.tsx` を作成する。所属するグループの間を移動する
 - [ ] T060 [US3] `frontend/src/app/admin/groups/[id]/page.tsx` に利用者一覧(ユーザー名と登録日)と `GroupSwitcher` を追加する。利用者がいないときは、利用者用招待コードで登録できることを案内する
 
