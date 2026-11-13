@@ -11,8 +11,14 @@ import { isStatus, serverGet } from "@/lib/server-api";
  * グループ名は出さない(FR-040)。入口の URL を知っただけの人に、どの施設のものかを
  * 知らせないためである。
  */
-export default async function ResidentEntryPage({ params }: PageProps<"/e/[token]">) {
+export default async function ResidentEntryPage({
+  params,
+  searchParams,
+}: PageProps<"/e/[token]">) {
   const { token } = await params;
+  // 展示用のコード入りの入口(FR-042)。コードは入力済みにするだけで、ここでは照合しない
+  const { code } = await searchParams;
+  const initialCode = typeof code === "string" ? code : undefined;
 
   const device = await getDeviceState();
   // 使用中の端末では入力させない。送信しても device_busy になるだけである
@@ -28,7 +34,7 @@ export default async function ResidentEntryPage({ params }: PageProps<"/e/[token
     <main className="resident">
       <h1>はじめましょう</h1>
       <p>おなまえと、職員さんに教えてもらったコードを入れてください。</p>
-      <ResidentEntryForm token={token} />
+      <ResidentEntryForm token={token} initialCode={initialCode} />
     </main>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { api, ApiError } from "@/lib/api";
 import { residentMessage } from "@/lib/messages";
@@ -9,6 +9,8 @@ import { residentMessage } from "@/lib/messages";
 type Props = {
   /** 入口のトークン。 */
   token: string;
+  /** 展示用のコード入りの入口(`?code=`)から開いたときの、入力済みにするコード。 */
+  initialCode?: string;
 };
 
 type StartResult = { state: "registered" | "pending" };
@@ -18,12 +20,21 @@ type StartResult = { state: "registered" | "pending" };
  *
  * エラーになっても入力した値は消さない。高齢の利用者に、同じ入力をくり返させないためである。
  */
-export function ResidentEntryForm({ token }: Props) {
+export function ResidentEntryForm({ token, initialCode = "" }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  // コード入りの入口でも、照合は手で入力した場合と同じにする(R17)。入力済みにするだけである
+  const [code, setCode] = useState(initialCode);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    // アドレスバーや履歴にコードを残さない。画面を見せたり、URL を共有したりしたときに
+    // コードが広まるのを防ぐためである(FR-042)
+    if (new URLSearchParams(window.location.search).has("code")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
