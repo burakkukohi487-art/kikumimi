@@ -165,14 +165,14 @@ description: "管理者認証と所属管理の実装タスク"
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T061 [P] [US4] `backend/tests/test_entries.py` に、コードの形式(`[a-z0-9]{6}`)、再発行で古いコードが使えなくなること、発行で回数が0に戻り `disabled_reason` が消えること、無効化、管理者用の30分の期限(時刻の差し替え)、期限切れの入力を回数に数えないこと、再発行しても入口のトークンが変わらないこと、既存の所属と利用者と端末に影響しないことの試験を追加する
+- [X] T061 [P] [US4] `backend/tests/test_entries.py` に、コードの形式(`[a-z0-9]{6}`)、再発行で古いコードが使えなくなること、発行で回数が0に戻り `disabled_reason` が消えること、無効化、管理者用の30分の期限(時刻の差し替え)、期限切れの入力を回数に数えないこと、再発行しても入口のトークンが変わらないこと、既存の所属と利用者と端末に影響しないことの試験を追加する
 - [ ] T062 [P] [US4] `backend/tests/test_join_requests.py` を作成する。申請の作成、有効期限内の同じコードで2人以上の管理者が申請できること(FR-012)、未処理の重複の防止、参加済みで 200 `already_member`、承認で `member` になること、却下後の再申請、処理済みで 409 `already_decided`、コードの失効後も処理できること、他のグループの申請 ID が 404 になること、申請者に見える情報がグループ名と状態のみであることを確認する
 - [ ] T063 [P] [US4] `backend/tests/test_memberships.py` を作成する。権限の付与と取り消し、自分の権限の取り消し、最後のオーナーで 409 `last_owner`、所属していない管理者が 404 になることを確認する
 - [ ] T064 [P] [US4] `backend/tests/test_notifications.py` を作成する。`pending_join_requests` がオーナーにのみ実数でメンバーには0であること、`disabled_entries` は `too_many_failures` のみを含み、**管理者用の入口もメンバーを含む全管理者に返す**こと(FR-036)、再発行で消えることを確認する
 - [ ] T065 [P] [US4] `backend/tests/test_concurrency.py` に、2人のオーナーが互いの権限を同時に取り消しても1名が残ること(FR-037)と、参加申請の同時処理で最初の処理だけが有効になることの試験を追加する
 - [ ] T066 [P] [US4] `backend/tests/test_permissions.py` の表に、entries の issue と disable(resident、admin)、`/api/entries/{token}/join`、join-requests、members、notifications の行を追加する。申請中の管理者が利用者の情報を取得できないこと(SC-011)を確認する
 - [ ] T067 [P] [US4] `frontend/e2e/invites.spec.ts` を作成する。コードと QR の表示、メンバーに管理者用のコードと入口が出ないこと、発行と無効化、参加申請の承認と却下、権限の付与と取り消し、最後のオーナーの拒否の理由の表示を確認する。コード入りの入口については、開くとコードが入力済みでユーザー名だけで始められること、表示後にアドレスバーからコードが消えること、再発行と無効化の前に注意が出ることを確認する(FR-042)
-- [ ] T099 [US4] `backend/tests/test_entries.py` に、コード入りの入口の試験を追加する。T061 と同じファイルなので、T061 の後に行う。`prefilled_url` が利用者用にのみあり、`status` が `active` のときだけ現在のコードを含むこと、オーナーだけでなくメンバーの応答にも含まれること(FR-042)、再発行の前の `prefilled_url` のコードが `invalid_code` になり入力ミスに数えられることを確認する(FR-042)
+- [X] T099 [US4] `backend/tests/test_entries.py` に、コード入りの入口の試験を追加する。T061 と同じファイルなので、T061 の後に行う。`prefilled_url` が利用者用にのみあり、`status` が `active` のときだけ現在のコードを含むこと、オーナーだけでなくメンバーの応答にも含まれること(FR-042)、再発行の前の `prefilled_url` のコードが `invalid_code` になり入力ミスに数えられることを確認する(FR-042)
 
 ### Implementation for User Story 4
 
