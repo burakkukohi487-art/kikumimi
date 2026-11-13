@@ -211,7 +211,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T084 [P] [US5] `backend/tests/test_concurrency.py` に、同じ申請の同時処理で最初の処理だけが有効になることと、同じ利用者への別々の申請を同時に承認しても端末が1台だけ結びつくことの試験を追加する(FR-020、FR-026)
 - [X] T085 [P] [US5] `backend/tests/test_permissions.py` の表に、name-requests の一覧、approve、reject と、`/api/device/withdraw`、`/api/device/acknowledge` の行を追加する
 - [X] T086 [P] [US5] `frontend/e2e/name-request.spec.ts` を作成する。別のブラウザコンテキストで、申請、確認待ちの自動更新、承認、却下と案内、取り下げ、確認待ちの端末を開き直したときの表示、旧端末の解除を確認する
-- [ ] T087 [P] [US5] `frontend/e2e/resident-a11y.spec.ts` に `/pending` と却下の案内の画面を追加する
+- [X] T087 [P] [US5] `frontend/e2e/resident-a11y.spec.ts` に `/pending` と却下の案内の画面を追加する
 
 ### Implementation for User Story 5
 

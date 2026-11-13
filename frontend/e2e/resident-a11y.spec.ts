@@ -1,6 +1,13 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { newContext, pathOf, setupGroup, startResident } from "./helpers";
+import {
+  decideNameRequests,
+  newContext,
+  pathOf,
+  setupGroup,
+  setupGroupWithResident,
+  startResident,
+} from "./helpers";
 
 /**
  * 利用者画面の見やすさと押しやすさ(FR-022、FR-023)。
@@ -153,4 +160,35 @@ test("利用者画面(/home)と切り替えの確認", async ({ page, context, b
   expectReadable(measured);
   // 押し間違えても登録が消えないよう、主な操作は「このまま使う」だけにする
   expect(measured.primaryCount).toBe(1);
+});
+
+test("確認待ち(/pending)", async ({ page, context, browser }) => {
+  const scene = await setupGroupWithResident(browser);
+  expect(await startResident(context, scene.entryPath, scene.name, scene.code)).toBe(202);
+
+  await page.goto("/pending");
+  await expect(page.getByText("職員さんが確認しています")).toBeVisible();
+  const measured = await measure(page);
+  expectReadable(measured);
+  // 利用者は待つだけでよい。取り下げは目立たせない
+  expect(measured.primaryCount).toBe(0);
+  expect(measured.inputCount).toBe(0);
+  await scene.admin.close();
+  await scene.firstDevice.close();
+});
+
+test("却下の案内(/e/[token])", async ({ page, context, browser }) => {
+  const scene = await setupGroupWithResident(browser);
+  expect(await startResident(context, scene.entryPath, scene.name, scene.code)).toBe(202);
+  expect(await decideNameRequests(scene.admin, scene.group.id, "reject")).toBe(1);
+
+  await page.goto("/");
+  await expect(page.getByText("同じお名前の方がいらっしゃるようです")).toBeVisible();
+  const measured = await measure(page);
+  expectReadable(measured);
+  expect(measured.primaryCount).toBe(1);
+  // 案内を出しても、入力欄はユーザー名とコードの2つのまま(FR-022)
+  expect(measured.inputCount).toBe(2);
+  await scene.admin.close();
+  await scene.firstDevice.close();
 });
