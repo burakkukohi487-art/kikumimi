@@ -3,8 +3,9 @@ import Link from "next/link";
 import { AdminHeader } from "@/components/AdminHeader";
 import { GroupNav } from "@/components/GroupNav";
 import { GroupSwitcher } from "@/components/GroupSwitcher";
+import { NotificationBanner } from "@/components/NotificationBanner";
 import { adminGet, requireAdmin } from "@/lib/auth";
-import type { Group, ResidentSummary } from "@/lib/types";
+import type { Group, Notifications, ResidentSummary } from "@/lib/types";
 
 // 施設は日本にあるので、サーバーのタイムゾーンにかかわらず日本の日付で表示する
 const dateFormat = new Intl.DateTimeFormat("ja-JP", {
@@ -26,9 +27,10 @@ export default async function GroupPage({ params }: PageProps<"/admin/groups/[id
   const me = await requireAdmin(path);
   const groupApi = `/api/groups/${encodeURIComponent(id)}`;
   const group = await adminGet<Group>(groupApi, path);
-  const [residents, groups] = await Promise.all([
+  const [residents, groups, notifications] = await Promise.all([
     adminGet<ResidentSummary[]>(`${groupApi}/residents`, path),
     adminGet<Group[]>("/api/groups", path),
+    adminGet<Notifications>(`${groupApi}/notifications`, path),
   ]);
 
   return (
@@ -37,6 +39,13 @@ export default async function GroupPage({ params }: PageProps<"/admin/groups/[id
       <GroupSwitcher groups={groups} currentId={group.id} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />
+      <NotificationBanner
+        // サーバーで取得し直した値が変わったら作り直し、30秒ごとの取得の結果より優先する
+        key={JSON.stringify(notifications)}
+        groupId={group.id}
+        role={group.role}
+        initial={notifications}
+      />
 
       <section className="admin-card" aria-labelledby="residents">
         <h2 id="residents">利用者</h2>

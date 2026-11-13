@@ -191,7 +191,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T077 [P] [US4] `frontend/src/app/admin/e/[token]/page.tsx` と `frontend/src/components/JoinForm.tsx` を作成する。未ログインならログイン画面へ移動して戻す。入口の種別が違えば 404 の画面を表示する。結果の表示にはグループ名以外のグループの情報を使わない
 - [X] T078 [P] [US4] `frontend/src/app/admin/groups/[id]/requests/page.tsx` を作成する。オーナーには参加申請の一覧と承認、却下を表示する
 - [X] T079 [P] [US4] `frontend/src/app/admin/groups/[id]/members/page.tsx` を作成する。メンバーの一覧と権限の付与、取り消しを表示し、`last_owner` の理由を表示する。403 のときは権限がないことを案内する
-- [ ] T080 [US4] `frontend/src/components/NotificationBanner.tsx` を作成して `frontend/src/app/admin/groups/[id]/page.tsx` に組み込む。30秒ごとに通知を再取得し(R9)、申請の画面と招待の画面へ案内する
+- [X] T080 [US4] `frontend/src/components/NotificationBanner.tsx` を作成して `frontend/src/app/admin/groups/[id]/page.tsx` に組み込む。30秒ごとに通知を再取得し(R9)、申請の画面と招待の画面へ案内する
 - [ ] T081 [US4] `frontend/src/app/admin/page.tsx` に自分の参加申請の状態(確認待ち、却下)を追加する。申請中と却下の間はグループへのリンクを出さない
 
 **Checkpoint**: US1〜US4 が動き、展示デモが完成する。来場者がコード入りの QR から始められ、SC-008 の手順を実行できる。複数の管理者での見守りもできる
