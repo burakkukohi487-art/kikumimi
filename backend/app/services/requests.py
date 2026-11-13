@@ -5,7 +5,15 @@ from sqlalchemy.orm import Session
 
 from app import clock, errors
 from app.errors import ApiError
-from app.models import Admin, Device, GroupEntry, JoinRequest, Membership, NameRequest
+from app.models import (
+    Admin,
+    Device,
+    GroupEntry,
+    JoinRequest,
+    Membership,
+    NameRequest,
+    Resident,
+)
 from app.schemas import DeviceStateOut, JoinResultOut, MyJoinRequestOut, NotificationsOut
 from app.services.entries import check_code, lock_entry
 
@@ -138,6 +146,103 @@ def decide_join_request(
         if db.get(Membership, {"group_id": group_id, "admin_id": admin_id}) is None:
             # 招待で加わった管理者はメンバーから始める。オーナーにするかは別に決める(FR-034)
             db.add(Membership(group_id=group_id, admin_id=admin_id, role="member"))
+    db.commit()
+
+
+def decide_name_request(
+    db: Session, group_id: str, request_id: str, decided_by: Admin, *, approve: bool
+) -> None:
+    """同名の申請を承認または却下する(FR-026〜028)。
+
+    承認すると、申請した端末が既存の利用者として使えるようになり、それまでの端末は
+    登録を失う(FR-027)。却下すると、端末に別の名前の入力を案内する。
+
+    Args:
+        db: DB の Session。
+        group_id: パスのグループの ID。申請は必ずこのグループの中で探す。
+        request_id: 申請の ID。
+        decided_by: 処理する管理者。
+        approve: 承認なら True、却下なら False。
+
+    Raises:
+        ApiError: 404 `not_found`(このグループの申請ではない)、409 `already_decided`。
+    """
+    request = db.scalar(
+        select(NameRequest).where(NameRequest.id == request_id, NameRequest.group_id == group_id)
+    )
+    if request is None:
+        # 他のグループの申請の ID は、存在しない ID と同じ応答にする(FR-031)
+        raise ApiError(404, errors.NOT_FOUND)
+
+    # 同じ利用者への別々の申請が同時に承認されても、端末の付け替えを1件ずつ行う(FR-020)
+    db.execute(select(Resident.id).where(Resident.id == request.resident_id).with_for_update())
+
+    # 最初の処理だけを有効にする(FR-026)。端末が先に取り下げていた場合も、ここで0件になる
+    updated = db.execute(
+        update(NameRequest)
+        .where(NameRequest.id == request_id, NameRequest.status == "pending")
+        .values(
+            status="approved" if approve else "rejected",
+            decided_by=decided_by.id,
+            decided_at=clock.utcnow(),
+        )
+    ).rowcount
+    if updated == 0:
+        db.rollback()
+        raise ApiError(409, errors.ALREADY_DECIDED)
+
+    if approve:
+        # 先に旧端末の登録を外す。逆の順では、1人の利用者に2台が結びつく瞬間ができ、
+        # `resident_id` の UNIQUE に違反する
+        db.execute(
+            update(Device)
+            .where(Device.resident_id == request.resident_id)
+            .values(resident_id=None)
+        )
+        db.execute(
+            update(Device)
+            .where(Device.id == request.device_id)
+            .values(resident_id=request.resident_id)
+        )
+    db.commit()
+
+
+def withdraw_name_request(db: Session, device: Device) -> None:
+    """端末の未処理の申請を取り下げる。対象がなくても何もしない。
+
+    管理者が同時に承認していた場合は、先に行われたほうが有効になる。
+
+    Args:
+        db: DB の Session。
+        device: 取り下げる端末。
+    """
+    db.execute(
+        update(NameRequest)
+        .where(NameRequest.device_id == device.id, NameRequest.status == "pending")
+        .values(status="withdrawn")
+    )
+    db.commit()
+
+
+def acknowledge_rejection(db: Session, device: Device) -> None:
+    """却下の案内を、端末が確認したことにする。対象がなくても何もしない。
+
+    却下した時点ではなく、端末が別の名前を送信する直前に確認済みにする。
+    案内を読む前に画面を開き直しても、案内が消えないようにするためである。
+
+    Args:
+        db: DB の Session。
+        device: 却下された端末。
+    """
+    db.execute(
+        update(NameRequest)
+        .where(
+            NameRequest.device_id == device.id,
+            NameRequest.status == "rejected",
+            NameRequest.acknowledged_at.is_(None),
+        )
+        .values(acknowledged_at=clock.utcnow())
+    )
     db.commit()
 
 

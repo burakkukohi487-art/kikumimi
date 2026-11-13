@@ -215,7 +215,7 @@ description: "管理者認証と所属管理の実装タスク"
 
 ### Implementation for User Story 5
 
-- [ ] T088 [US5] `backend/app/services/requests.py` に同名の申請の承認と却下を実装する。`UPDATE ... WHERE status='pending'` で最初の処理だけを有効にする(FR-026)。承認では `residents` の行をロックしてから、旧端末の `resident_id` を NULL にした後で申請した端末に設定する(`resident_id` の UNIQUE に違反しない順序にするため)
+- [X] T088 [US5] `backend/app/services/requests.py` に同名の申請の承認と却下を実装する。`UPDATE ... WHERE status='pending'` で最初の処理だけを有効にする(FR-026)。承認では `residents` の行をロックしてから、旧端末の `resident_id` を NULL にした後で申請した端末に設定する(`resident_id` の UNIQUE に違反しない順序にするため)
 - [ ] T089 [US5] `backend/app/routers/requests.py` に `GET /api/groups/{id}/name-requests`(未処理のみ、`[{id, name, created_at}]`)、approve、reject を実装する。権限はオーナーとメンバーの両方とし、`requestId` は必ず `{id}` のグループの中で検索する
 - [ ] T090 [US5] `backend/app/routers/device.py` に `POST /api/device/withdraw` と `POST /api/device/acknowledge` を実装する。どちらも `{entry_token}` を返す。対象の申請がない場合も 200 を返し、同時に承認された場合は次の画面の振り分けに任せる
 - [ ] T091 [P] [US5] `frontend/src/app/(resident)/pending/page.tsx` と `frontend/src/components/PendingWatcher.tsx` を作成する。確認待ちの案内と取り下げを表示し、5秒ごとに状態を再取得して、変わったら振り分ける(R9)。確認待ちでない端末が開いた場合も、T051 の関数で移動する
