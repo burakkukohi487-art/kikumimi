@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { expect, type BrowserContext } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
 
 /**
  * 画面の試験の補助関数。
@@ -20,6 +20,15 @@ export function uniqueEmail(): string {
 /** 試験の間で重ならない利用者名を作る(20文字以内)。 */
 export function uniqueName(prefix = "さくら"): string {
   return `${prefix}${randomUUID().slice(0, 8)}`;
+}
+
+/**
+ * 利用者の端末とは別の人(管理者や、もう1台の端末)を表すコンテキストを作る。
+ *
+ * 自分で作るコンテキストには設定の `baseURL` が引き継がれないので、ここで渡す。
+ */
+export async function newContext(browser: Browser): Promise<BrowserContext> {
+  return browser.newContext({ baseURL: test.info().project.use.baseURL, locale: "ja-JP" });
 }
 
 export type Group = { id: string; name: string; role: string };
@@ -73,9 +82,9 @@ export function pathOf(url: string): string {
   return parsed.pathname + parsed.search;
 }
 
-/** 入口のトークンを取り出す。 */
+/** 入口のトークンを取り出す。URL でもアプリ内のパスでもよい。 */
 export function tokenOf(url: string): string {
-  return new URL(url).pathname.split("/").pop() ?? "";
+  return new URL(url, "http://kikumimi.invalid").pathname.split("/").pop() ?? "";
 }
 
 /** 管理者とグループを用意し、利用者用の入口を返す。 */
