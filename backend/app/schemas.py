@@ -217,6 +217,14 @@ class JoinRequestOut(BaseModel):
     created_at: UtcDatetime
 
 
+class NameRequestOut(BaseModel):
+    """管理者が処理する、未処理の同名の申請。入力された名前と申請日時だけを返す。"""
+
+    id: str
+    name: str
+    created_at: UtcDatetime
+
+
 # ---------- メンバーと権限 ----------
 
 
