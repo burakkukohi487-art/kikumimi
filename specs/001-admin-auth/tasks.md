@@ -176,8 +176,8 @@ description: "管理者認証と所属管理の実装タスク"
 
 ### Implementation for User Story 4
 
-- [ ] T068 [US4] `backend/app/services/entries.py` に発行と無効化を実装する。発行は `code` を上書きし、`failed_attempts` を0、`disabled_reason` を NULL にして、管理者用のみ `expires_at` を発行から30分後にする。無効化は `code` を NULL、`disabled_reason` を `manual` にする。すでに無効な入口では何も変えず、`too_many_failures` の通知を消さない
-- [ ] T100 [US4] `backend/app/services/entries.py` の入口の表示に、利用者用の `prefilled_url`(`{APP_BASE_URL}/e/<token>?code=<code>`)を追加する。`status` が `active` 以外のときは `null` にする(FR-042、R17)
+- [X] T068 [US4] `backend/app/services/entries.py` に発行と無効化を実装する。発行は `code` を上書きし、`failed_attempts` を0、`disabled_reason` を NULL にして、管理者用のみ `expires_at` を発行から30分後にする。無効化は `code` を NULL、`disabled_reason` を `manual` にする。すでに無効な入口では何も変えず、`too_many_failures` の通知を消さない
+- [X] T100 [US4] `backend/app/services/entries.py` の入口の表示に、利用者用の `prefilled_url`(`{APP_BASE_URL}/e/<token>?code=<code>`)を追加する。`status` が `active` 以外のときは `null` にする(FR-042、R17)
 - [ ] T069 [US4] `backend/app/routers/entries.py` に `POST /api/groups/{id}/entries/resident/issue`、`resident/disable`(所属)、`admin/issue`、`admin/disable`(オーナー)を実装する
 - [ ] T070 [US4] `backend/app/services/requests.py` に参加申請の作成と承認、却下を実装する。入口の行ロックの中で、コードの照合(T046)、所属の確認、未処理の申請の確認を行う。承認と却下は `UPDATE ... WHERE status='pending'` の更新件数で最初の処理だけを有効にし、承認で `member` の所属を作る
 - [ ] T071 [US4] `backend/app/routers/entries.py` に `POST /api/entries/{token}/join` を実装する。応答は 202 `{group_name, status:"pending"}`、200 `{group_name, status:"already_member"}`、400 `invalid_code`、409 `code_unavailable` とする。T045 と同じく、`code` はスキーマで形式を検証せず、形式の誤りも入力ミスに数える

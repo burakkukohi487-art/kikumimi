@@ -131,10 +131,15 @@ def resident_entry_view(entry: GroupEntry) -> ResidentEntryOut:
     Returns:
         画面に返す値。
     """
+    url = entry_url(entry)
+    status = entry_status(entry)
     return ResidentEntryOut(
-        url=entry_url(entry),
+        url=url,
+        # 展示では来場者にコードを入力させないよう、コードを URL に含めた入口も用意する
+        # (FR-042、R17)。使えないコードを載せた URL を配らないよう、有効なときだけ作る
+        prefilled_url=f"{url}?code={entry.code}" if status == "active" else None,
         code=entry.code,
-        status=entry_status(entry),
+        status=status,
         disabled_reason=entry.disabled_reason,
     )
 
@@ -155,6 +160,70 @@ def admin_entry_view(entry: GroupEntry) -> AdminEntryOut:
         expires_at=entry.expires_at,
         disabled_reason=entry.disabled_reason,
     )
+
+
+# 管理者用のコードは、発行からこの時間だけ使える(FR-011)
+ADMIN_CODE_TTL = timedelta(minutes=30)
+
+
+def _lock_group_entry(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
+    """グループの入口の行をロックして返す。発行や無効化と、入口からの入力を直列にするため。"""
+    return db.scalars(
+        select(GroupEntry)
+        .where(GroupEntry.group_id == group_id, GroupEntry.kind == kind)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).one()
+
+
+def issue_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
+    """入口のコードを発行する。すでにあれば置き換える(FR-011、FR-014、FR-015)。
+
+    行を上書きするので、それまでのコードは同時に使えなくなる。入力ミスの回数と
+    無効化の理由も消し、通知が自然に消えるようにする(FR-035、R9)。入口のトークンは
+    変えない。配った QR やリンクを使い続けられるようにするためである(FR-040)。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+        kind: 入口の種別。
+
+    Returns:
+        新しいコードを持つ入口。
+    """
+    entry = _lock_group_entry(db, group_id, kind)
+    now = clock.utcnow()
+    assign_new_code(db, entry)
+    entry.code_issued_at = now
+    entry.failed_attempts = 0
+    entry.disabled_reason = None
+    # 利用者用は施設で長く掲示して使うので、期限を設けない
+    entry.expires_at = now + ADMIN_CODE_TTL if kind == "admin" else None
+    db.commit()
+    return entry
+
+
+def disable_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
+    """入口のコードを無効にする(FR-016)。
+
+    すでにコードがない入口では何も変えない。入力ミスで無効になった入口を手動の無効化で
+    上書きすると、再発行するまで出し続けるはずの通知(FR-036)が消えてしまうためである。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+        kind: 入口の種別。
+
+    Returns:
+        無効にした入口。
+    """
+    entry = _lock_group_entry(db, group_id, kind)
+    if entry.code is not None:
+        entry.code = None
+        entry.expires_at = None
+        entry.disabled_reason = "manual"
+    db.commit()
+    return entry
 
 
 def lock_entry(db: Session, token: str, kind: EntryKind) -> GroupEntry:

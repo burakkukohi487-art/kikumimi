@@ -116,6 +116,8 @@ class ResidentEntryOut(BaseModel):
     """利用者用の入口。すべての管理者に見せる。"""
 
     url: str
+    # 展示用のコード入りの入口(FR-042)。コードが有効なときだけ値を持つ
+    prefilled_url: str | None
     code: str | None
     status: EntryStatus
     disabled_reason: Literal["manual", "too_many_failures"] | None
@@ -177,3 +179,67 @@ class EntryTokenOut(BaseModel):
     """端末が最後に使った入口。解除の後に、同じ入口の入力画面へ戻すために返す。"""
 
     entry_token: str
+
+
+# ---------- 参加申請 ----------
+
+
+class JoinRequestCreate(_Input):
+    """管理者の参加申請の入力。
+
+    利用者の入力と同じく、`code` は形式を検証しない。形式の誤りも入力ミスに数えるためである。
+    """
+
+    code: str
+
+
+class JoinResultOut(BaseModel):
+    """参加申請の結果。申請者には、グループ名と状態だけを返す。"""
+
+    group_name: str
+    status: Literal["pending", "already_member"]
+
+
+class MyJoinRequestOut(BaseModel):
+    """自分が出した参加申請。グループ名と状態のほかは、グループの情報を返さない。"""
+
+    id: str
+    group_name: str
+    status: Literal["pending", "approved", "rejected"]
+    created_at: UtcDatetime
+
+
+class JoinRequestOut(BaseModel):
+    """オーナーが処理する、未処理の参加申請。"""
+
+    id: str
+    email: str
+    created_at: UtcDatetime
+
+
+# ---------- メンバーと権限 ----------
+
+
+class MemberOut(BaseModel):
+    """グループに所属する管理者。"""
+
+    admin_id: str
+    email: str
+    role: Literal["owner", "member"]
+
+
+class RoleUpdate(_Input):
+    """役割の変更の入力。"""
+
+    role: Literal["owner", "member"]
+
+
+# ---------- 通知 ----------
+
+
+class NotificationsOut(BaseModel):
+    """管理画面に出す通知。専用のテーブルは持たず、未処理の件数などから導出する(R9)。"""
+
+    pending_join_requests: int
+    pending_name_requests: int
+    disabled_entries: list[Literal["resident", "admin"]]
