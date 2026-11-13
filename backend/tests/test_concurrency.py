@@ -252,3 +252,88 @@ class TestJoinRequests:
 
         assert statuses == [202] * 5
         assert count(db, JoinRequest) == 1
+
+
+class TestNameRequests:
+    def test_only_the_first_decision_takes_effect(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        # 複数の管理者が、同じ申請の承認と却下を同時に押す(FR-026)
+        owner = factory.admin()
+        group = factory.group(owner)
+        resident = factory.resident(group, "たろう")
+        factory.device(group, resident)
+        applying = factory.device(group)
+        request = factory.name_request(group, resident, applying)
+        base = f"/api/groups/{group.id}/name-requests/{request.id}"
+
+        actions = ["approve", "reject"] * 3
+        statuses = run_together(
+            [poster(factory.login(new_client(), owner), f"{base}/{action}") for action in actions]
+        )
+
+        assert sorted(statuses) == [200] + [409] * 5
+        status = db.scalar(select(NameRequest.status).where(NameRequest.id == request.id))
+        bound = db.scalar(select(Device.id).where(Device.resident_id == resident.id))
+        assert status in ("approved", "rejected")
+        # 端末の付け替えは、決まった結果と一致する
+        assert (bound == applying.device.id) == (status == "approved")
+
+    def test_approving_several_requests_at_once_binds_one_device(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        # 同じ利用者への別々の申請を同時に承認しても、結びつく端末は1台だけ(FR-020)
+        owner = factory.admin()
+        group = factory.group(owner)
+        resident = factory.resident(group, "たろう")
+        factory.device(group, resident)
+        devices = [factory.device(group) for _ in range(5)]
+        requests = [factory.name_request(group, resident, device) for device in devices]
+
+        statuses = run_together(
+            [
+                poster(
+                    factory.login(new_client(), owner),
+                    f"/api/groups/{group.id}/name-requests/{request.id}/approve",
+                )
+                for request in requests
+            ]
+        )
+
+        # 申請は別々なので、どれも承認として受け付ける。最後に処理した端末だけが残る
+        assert statuses == [200] * 5
+        bound = db.scalars(select(Device.id).where(Device.resident_id == resident.id)).all()
+        assert len(bound) == 1
+        assert bound[0] in {device.device.id for device in devices}
+
+    def test_withdraw_and_approve_at_once(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        owner = factory.admin()
+        group = factory.group(owner)
+        resident = factory.resident(group, "たろう")
+        old = factory.device(group, resident)
+        applying = factory.device(group)
+        request = factory.name_request(group, resident, applying)
+
+        statuses = run_together(
+            [
+                poster(
+                    factory.login(new_client(), owner),
+                    f"/api/groups/{group.id}/name-requests/{request.id}/approve",
+                ),
+                poster(factory.use_device(new_client(), applying), "/api/device/withdraw"),
+            ]
+        )
+
+        status = db.scalar(select(NameRequest.status).where(NameRequest.id == request.id))
+        bound = db.scalar(select(Device.id).where(Device.resident_id == resident.id))
+        # 取り下げは常に 200。承認は、先に取り下げられていれば 409 になる
+        assert statuses[1] == 200
+        if status == "approved":
+            assert statuses[0] == 200
+            assert bound == applying.device.id
+        else:
+            assert status == "withdrawn"
+            assert statuses[0] == 409
+            assert bound == old.device.id
