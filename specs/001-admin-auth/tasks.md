@@ -181,7 +181,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T069 [US4] `backend/app/routers/entries.py` に `POST /api/groups/{id}/entries/resident/issue`、`resident/disable`(所属)、`admin/issue`、`admin/disable`(オーナー)を実装する
 - [X] T070 [US4] `backend/app/services/requests.py` に参加申請の作成と承認、却下を実装する。入口の行ロックの中で、コードの照合(T046)、所属の確認、未処理の申請の確認を行う。承認と却下は `UPDATE ... WHERE status='pending'` の更新件数で最初の処理だけを有効にし、承認で `member` の所属を作る
 - [X] T071 [US4] `backend/app/routers/entries.py` に `POST /api/entries/{token}/join` を実装する。応答は 202 `{group_name, status:"pending"}`、200 `{group_name, status:"already_member"}`、400 `invalid_code`、409 `code_unavailable` とする。T045 と同じく、`code` はスキーマで形式を検証せず、形式の誤りも入力ミスに数える
-- [ ] T072 [US4] `backend/app/routers/requests.py` に `GET /api/me/join-requests`、`GET /api/groups/{id}/join-requests`(未処理のみ)、approve、reject を実装し、`backend/app/main.py` に登録する。`requestId` は必ず `{id}` のグループの中で検索する
+- [X] T072 [US4] `backend/app/routers/requests.py` に `GET /api/me/join-requests`、`GET /api/groups/{id}/join-requests`(未処理のみ)、approve、reject を実装し、`backend/app/main.py` に登録する。`requestId` は必ず `{id}` のグループの中で検索する
 - [ ] T073 [US4] `backend/app/services/memberships.py` に役割の変更を実装する。`care_groups` の行をロックして `owner` の人数を数え、対象が最後の1名なら 409 `last_owner` を返す(FR-037)
 - [ ] T074 [US4] `backend/app/routers/groups.py` に `GET /api/groups/{id}/members`、`PUT /api/groups/{id}/members/{adminId}/role`、`GET /api/groups/{id}/notifications` を実装する。通知は未処理の申請と `disabled_reason = too_many_failures` の入口から導出し、専用のテーブルを作らない(R9)
 - [ ] T075 [P] [US4] `frontend/src/components/EntryQrCode.tsx` を作成する。`qrcode` パッケージでブラウザ内で生成し、外部サービスへ送らない(R11)
