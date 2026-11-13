@@ -1,0 +1,146 @@
+"""管理画面の通知(FR-013、FR-036)。"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.models import CareGroup
+from tests.conftest import Factory
+
+
+@dataclass
+class Scene:
+    group: CareGroup
+    owner_client: TestClient
+    member_client: TestClient
+    new_client: Callable[[], TestClient]
+
+    @property
+    def path(self) -> str:
+        return f"/api/groups/{self.group.id}/notifications"
+
+    def owner_view(self) -> dict:
+        return self.owner_client.get(self.path).json()
+
+    def member_view(self) -> dict:
+        return self.member_client.get(self.path).json()
+
+
+@pytest.fixture
+def scene(factory: Factory, new_client: Callable[[], TestClient]) -> Scene:
+    owner = factory.admin()
+    member = factory.admin()
+    group = factory.group(owner)
+    factory.membership(group, member, "member")
+    factory.update_entry(group, "resident", code="abc123")
+    factory.issue_admin_code(group, "adm123")
+    return Scene(
+        group,
+        factory.login(new_client(), owner),
+        factory.login(new_client(), member),
+        new_client,
+    )
+
+
+def fail_resident_entry(scene: Scene, factory: Factory, times: int = 5) -> None:
+    token = factory.entry(scene.group, "resident").entry_token
+    for _ in range(times):
+        scene.new_client().post(
+            f"/api/entries/{token}/resident", json={"name": "たろう", "code": "zzzzzz"}
+        )
+
+
+def fail_admin_entry(scene: Scene, factory: Factory, times: int = 5) -> None:
+    token = factory.entry(scene.group, "admin").entry_token
+    outsider = factory.login(scene.new_client(), factory.admin())
+    for _ in range(times):
+        outsider.post(f"/api/entries/{token}/join", json={"code": "zzzzzz"})
+
+
+def test_nothing_to_notify(scene: Scene) -> None:
+    expected = {"pending_join_requests": 0, "pending_name_requests": 0, "disabled_entries": []}
+    assert scene.owner_client.get(scene.path).status_code == 200
+    assert scene.owner_view() == expected
+    assert scene.member_view() == expected
+
+
+class TestJoinRequests:
+    def test_only_owner_sees_the_number(self, scene: Scene, factory: Factory) -> None:
+        factory.join_request(scene.group, factory.admin())
+        factory.join_request(scene.group, factory.admin())
+        # 処理済みの申請は数えない
+        factory.join_request(scene.group, factory.admin(), status="rejected")
+
+        assert scene.owner_view()["pending_join_requests"] == 2
+        # メンバーは申請を処理できないので、件数も知らせない
+        assert scene.member_view()["pending_join_requests"] == 0
+
+    def test_number_goes_down_when_decided(self, scene: Scene, factory: Factory) -> None:
+        request = factory.join_request(scene.group, factory.admin())
+        assert scene.owner_view()["pending_join_requests"] == 1
+
+        path = f"/api/groups/{scene.group.id}/join-requests/{request.id}/approve"
+        assert scene.owner_client.post(path).status_code == 200
+        assert scene.owner_view()["pending_join_requests"] == 0
+
+    def test_requests_of_other_groups_are_not_counted(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        other = factory.group(factory.admin(), name="よそのグループ")
+        factory.join_request(other, factory.admin())
+        assert scene.owner_view()["pending_join_requests"] == 0
+
+
+class TestDisabledEntries:
+    def test_resident_entry_disabled_by_failures_is_shown_to_everyone(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        fail_resident_entry(scene, factory, times=4)
+        assert scene.owner_view()["disabled_entries"] == []
+
+        fail_resident_entry(scene, factory, times=1)
+        assert scene.owner_view()["disabled_entries"] == ["resident"]
+        assert scene.member_view()["disabled_entries"] == ["resident"]
+
+    def test_admin_entry_is_shown_to_members_too(self, scene: Scene, factory: Factory) -> None:
+        # 管理者用の入口はメンバーに見せないが、無効になったことは全管理者に知らせる(FR-036)
+        fail_admin_entry(scene, factory)
+        assert scene.owner_view()["disabled_entries"] == ["admin"]
+        assert scene.member_view()["disabled_entries"] == ["admin"]
+
+    def test_both_entries(self, scene: Scene, factory: Factory) -> None:
+        fail_admin_entry(scene, factory)
+        fail_resident_entry(scene, factory)
+        assert scene.member_view()["disabled_entries"] == ["resident", "admin"]
+
+    def test_manual_disable_is_not_a_notification(self, scene: Scene) -> None:
+        base = f"/api/groups/{scene.group.id}/entries"
+        assert scene.owner_client.post(f"{base}/resident/disable").status_code == 200
+        assert scene.owner_client.post(f"{base}/admin/disable").status_code == 200
+        assert scene.owner_view()["disabled_entries"] == []
+
+    def test_manual_disable_does_not_hide_the_notification(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        # 入力ミスで無効になった入口を、無効化の操作で通知ごと消してしまわない
+        fail_resident_entry(scene, factory)
+        path = f"/api/groups/{scene.group.id}/entries/resident/disable"
+        assert scene.member_client.post(path).status_code == 200
+        assert scene.member_view()["disabled_entries"] == ["resident"]
+
+    def test_reissue_clears_the_notification(self, scene: Scene, factory: Factory) -> None:
+        fail_resident_entry(scene, factory)
+        fail_admin_entry(scene, factory)
+        base = f"/api/groups/{scene.group.id}/entries"
+
+        assert scene.member_client.post(f"{base}/resident/issue").status_code == 200
+        assert scene.owner_view()["disabled_entries"] == ["admin"]
+        assert scene.owner_client.post(f"{base}/admin/issue").status_code == 200
+        assert scene.member_view()["disabled_entries"] == []
+
+    def test_other_groups_are_not_shown(self, scene: Scene, factory: Factory) -> None:
+        other = factory.group(factory.admin(), name="よそのグループ")
+        factory.update_entry(other, "resident", code=None, disabled_reason="too_many_failures")
+        assert scene.owner_view()["disabled_entries"] == []
