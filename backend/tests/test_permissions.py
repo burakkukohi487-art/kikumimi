@@ -175,6 +175,23 @@ CASES: list[Case] = [
         params={**GROUP, "admin_id": "member_id"},
     ),
     Case("GET", "/api/groups/{group_id}/notifications", members(200), params=GROUP),
+    # --- US5: 同名の申請 ---
+    # 参加申請と違い、メンバーも処理できる(FR-025)
+    Case("GET", "/api/groups/{group_id}/name-requests", members(200), params=GROUP),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/name-requests/{request_id}/approve",
+        members(200),
+        params={**GROUP, "request_id": "name_request_id"},
+    ),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/name-requests/{request_id}/reject",
+        members(200),
+        params={**GROUP, "request_id": "name_request_id"},
+    ),
+    Case("POST", "/api/device/withdraw", device_only(200)),
+    Case("POST", "/api/device/acknowledge", device_only(200)),
 ]
 
 
@@ -199,6 +216,8 @@ class World:
 
         resident = factory.resident(self.group, "たろう")
         device = factory.device(self.group, resident)
+        # 別の端末が「たろう」を入力して、確認待ちになっている
+        name_request = factory.name_request(self.group, resident, factory.device(self.group))
 
         self.clients: dict[str, TestClient] = {
             "anon": new_client(),
@@ -217,6 +236,7 @@ class World:
             "member_id": member.id,
             "owner_id": owner.id,
             "join_request_id": join.id,
+            "name_request_id": name_request.id,
         }
 
     def path(self, case: Case) -> str:
