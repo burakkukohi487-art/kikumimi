@@ -220,7 +220,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T090 [US5] `backend/app/routers/device.py` に `POST /api/device/withdraw` と `POST /api/device/acknowledge` を実装する。どちらも `{entry_token}` を返す。対象の申請がない場合も 200 を返し、同時に承認された場合は次の画面の振り分けに任せる
 - [X] T091 [P] [US5] `frontend/src/app/(resident)/pending/page.tsx` と `frontend/src/components/PendingWatcher.tsx` を作成する。確認待ちの案内と取り下げを表示し、5秒ごとに状態を再取得して、変わったら振り分ける(R9)。確認待ちでない端末が開いた場合も、T051 の関数で移動する
 - [X] T092 [P] [US5] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` に却下の案内を追加する。`rejected` の端末では、案内を入力欄とともに表示し、開き直しても消さない。送信の直前に `POST /api/device/acknowledge` を呼ぶ
-- [ ] T093 [P] [US5] `frontend/src/app/admin/groups/[id]/requests/page.tsx` に同名の申請の一覧(名前と申請日時)と承認、却下を追加する。メンバーにも表示する
+- [X] T093 [P] [US5] `frontend/src/app/admin/groups/[id]/requests/page.tsx` に同名の申請の一覧(名前と申請日時)と承認、却下を追加する。メンバーにも表示する
 
 **Checkpoint**: すべてのユーザーストーリーが単独で動く
 
