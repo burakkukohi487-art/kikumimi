@@ -82,7 +82,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T023 [P] [US1] `backend/tests/test_auth.py` を作成する。登録の検証(メールアドレスの形式、小文字への正規化、重複で 409 `email_taken`、パスワードの8〜128文字)、未登録と誤ったパスワードで同じ 401 `invalid_credentials`、ログアウト後の無効化、時刻の差し替えによる7日の期限、DB にハッシュのみが保存されること、JSON 以外の本文の拒否(R13)を確認する
 - [X] T024 [P] [US1] `backend/tests/test_groups.py` を作成する。グループ名の前後の空白の除去と1〜50文字、作成者がオーナーになること、利用者用コードありと管理者用コードなしの `group_entries` が同時に作られること、`GET /api/groups` と `GET /api/groups/{id}`、複数所属を確認する
 - [X] T025 [P] [US1] `backend/tests/test_permissions.py` の表に、auth、`/api/groups`、`/api/groups/{id}`、`GET /api/groups/{id}/entries` の行を追加する。メンバーの応答に `admin` が含まれないことも確認する
-- [ ] T026 [P] [US1] `frontend/e2e/admin-auth.spec.ts` を作成する。登録、ログイン、失敗の表示、ログアウト、未ログイン時の `/admin/login?next=...` への移動とログイン後の復帰、`next` に外部 URL(`//evil.example` など)を渡しても外へ移動しないこと、画面を開いた後にログインの Cookie を消して操作するとログイン画面へ移動し、ログイン後に元の画面へ戻ることを確認する
+- [X] T026 [P] [US1] `frontend/e2e/admin-auth.spec.ts` を作成する。登録、ログイン、失敗の表示、ログアウト、未ログイン時の `/admin/login?next=...` への移動とログイン後の復帰、`next` に外部 URL(`//evil.example` など)を渡しても外へ移動しないこと、画面を開いた後にログインの Cookie を消して操作するとログイン画面へ移動し、ログイン後に元の画面へ戻ることを確認する
 
 ### Implementation for User Story 1
 
