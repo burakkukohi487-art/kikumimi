@@ -1,4 +1,4 @@
-"""同時操作(FR-018、FR-020、FR-035)。
+"""同時操作(FR-018、FR-020、FR-035、FR-037)。
 
 別々のスレッドから同時に API を呼ぶ。リクエストごとに別の Session(別の DB 接続)に
 なるので、行ロックが効いていなければ、回数の取りこぼしや重複が起きる。
@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Device, NameRequest, Resident
+from app.models import Device, JoinRequest, Membership, NameRequest, Resident
 from tests.conftest import Factory
 
 
@@ -144,3 +144,111 @@ class TestSameDevice:
 
         assert sorted(statuses) == [201] + [409] * 5
         assert count(db, Resident) == 1
+
+
+def poster(client: TestClient, path: str, **kwargs) -> Callable[[], int]:
+    def call() -> int:
+        return client.request(kwargs.pop("method", "POST"), path, **kwargs).status_code
+
+    return call
+
+
+class TestLastOwner:
+    def test_two_owners_revoking_each_other_leave_one_owner(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        # どちらも「オーナーはもう1人いる」と判断すると、オーナーが0人になる(FR-037)
+        first, second = factory.admin(), factory.admin()
+        group = factory.group(first)
+        factory.membership(group, second, "owner")
+        clients = {
+            first.id: factory.login(new_client(), first),
+            second.id: factory.login(new_client(), second),
+        }
+
+        def revoke(by: str, target: str) -> Callable[[], int]:
+            path = f"/api/groups/{group.id}/members/{target}/role"
+            return poster(clients[by], path, method="PUT", json={"role": "member"})
+
+        statuses = run_together([revoke(first.id, second.id), revoke(second.id, first.id)])
+
+        # 後になったほうは、すでにオーナーではない(403)か、最後のオーナーを守るため(409)に拒否される
+        assert sorted(statuses)[0] == 200
+        assert sorted(statuses)[1] in (403, 409)
+        owners = db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.group_id == group.id, Membership.role == "owner")
+        )
+        assert owners == 1
+
+    def test_two_owners_leaving_at_once_leave_one_owner(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        first, second = factory.admin(), factory.admin()
+        group = factory.group(first)
+        factory.membership(group, second, "owner")
+
+        calls = [
+            poster(
+                factory.login(new_client(), admin),
+                f"/api/groups/{group.id}/members/{admin.id}/role",
+                method="PUT",
+                json={"role": "member"},
+            )
+            for admin in (first, second)
+        ]
+        statuses = run_together(calls)
+
+        assert sorted(statuses) == [200, 409]
+        owners = db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.group_id == group.id, Membership.role == "owner")
+        )
+        assert owners == 1
+
+
+class TestJoinRequests:
+    def test_only_the_first_decision_takes_effect(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        owner = factory.admin()
+        group = factory.group(owner)
+        applicant = factory.admin()
+        request = factory.join_request(group, applicant)
+        base = f"/api/groups/{group.id}/join-requests/{request.id}"
+
+        # 同じオーナーの別々の画面から、承認と却下を同時に押す
+        actions = ["approve", "reject"] * 3
+        statuses = run_together(
+            [poster(factory.login(new_client(), owner), f"{base}/{action}") for action in actions]
+        )
+
+        assert sorted(statuses) == [200] + [409] * 5
+        status = db.scalar(select(JoinRequest.status).where(JoinRequest.id == request.id))
+        membership = db.get(Membership, {"group_id": group.id, "admin_id": applicant.id})
+        # 結果は承認か却下のどちらか1つに決まり、所属もそれに一致する(FR-026 と同じ考え方)
+        assert status in ("approved", "rejected")
+        assert (membership is not None) == (status == "approved")
+
+    def test_simultaneous_applications_make_one_request(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        group = factory.group(factory.admin())
+        entry = factory.issue_admin_code(group)
+        applicant = factory.admin()
+
+        statuses = run_together(
+            [
+                poster(
+                    factory.login(new_client(), applicant),
+                    f"/api/entries/{entry.entry_token}/join",
+                    json={"code": entry.code},
+                )
+                for _ in range(5)
+            ]
+        )
+
+        assert statuses == [202] * 5
+        assert count(db, JoinRequest) == 1
