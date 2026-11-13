@@ -50,6 +50,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 28px;
+  /* 20文字の名前や長い英数字でも、画面の横にはみ出させない */
+  overflow-wrap: anywhere;
 }
 
 .resident h1 {

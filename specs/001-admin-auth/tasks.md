@@ -129,7 +129,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T051 [P] [US2] `frontend/src/lib/device.ts` に、SSR での `GET /api/device` の取得と、状態から移動先を返す関数を作成する(`none` は `/`、`registered` は `/home`、`pending` は `/pending`、`rejected` と `unregistered` は `/e/[token]`)
 - [X] T052 [US2] `frontend/src/app/(resident)/page.tsx` を作成し、`create-next-app` が生成した `frontend/src/app/page.tsx` を削除する。端末の状態で振り分け、`none` では職員に入口を確認する案内と管理者ログインへのリンクを表示する(入力欄は出さない)
 - [X] T053 [US2] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` を作成する。入力欄はユーザー名とコードの2つのみで、グループ名は出さない。`registered` と `pending` の端末は振り分け先へ移動し、存在しない入口は `/` と同じ案内を表示する。エラーでも入力値を保持し、送信中はボタンを無効にする(二重送信を防ぐため)。`device_busy` は `/` へ移動して振り分ける
-- [ ] T054 [US2] `frontend/src/app/(resident)/home/page.tsx`、`frontend/src/components/SwitchResident.tsx`、`frontend/src/components/DeviceTouch.tsx` を作成する。ユーザー名を表示し、目立たない位置に「利用者を切り替える」を置いて確認を1回経てから解除する。`DeviceTouch` は表示時に touch を呼ぶ(Server Component からは Cookie を更新できないため、R5)。登録済みでない端末は、T051 の関数で状態に応じた画面へ移動する(承認で登録を失った旧端末を入力画面へ戻すため)
+- [X] T054 [US2] `frontend/src/app/(resident)/home/page.tsx`、`frontend/src/components/SwitchResident.tsx`、`frontend/src/components/DeviceTouch.tsx` を作成する。ユーザー名を表示し、目立たない位置に「利用者を切り替える」を置いて確認を1回経てから解除する。`DeviceTouch` は表示時に touch を呼ぶ(Server Component からは Cookie を更新できないため、R5)。登録済みでない端末は、T051 の関数で状態に応じた画面へ移動する(承認で登録を失った旧端末を入力画面へ戻すため)
 
 **Checkpoint**: US1 と US2 が動き、管理者が作ったグループで利用者が利用を始められる
 
