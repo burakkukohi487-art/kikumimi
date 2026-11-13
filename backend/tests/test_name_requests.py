@@ -148,11 +148,14 @@ class TestApprove:
         assert state(device) == {"state": "registered", "name": "たろう"}
 
     def test_last_approval_wins_when_several_are_approved(self, scene: Scene, db: Session) -> None:
-        first, second = scene.apply(), scene.apply()
+        devices = [scene.apply(), scene.apply()]
         ids = [r["id"] for r in scene.pending()]
 
         assert scene.decide(ids[0], "approve").status_code == 200
-        assert state(first)["state"] == "registered"
+        # 同じ秒に申請すると一覧の順が申請の順と一致しないので、承認された端末を状態で見分ける
+        first = next(d for d in devices if state(d)["state"] == "registered")
+        second = next(d for d in devices if d is not first)
+        assert state(second) == {"state": "pending"}
         assert scene.decide(ids[1], "approve").status_code == 200
 
         # 後の承認で端末が置き換わる
