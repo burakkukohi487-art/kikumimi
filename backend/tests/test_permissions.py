@@ -129,6 +129,52 @@ CASES: list[Case] = [
     Case("POST", "/api/device/switch", device_only(200)),
     # --- US3: 利用者一覧 ---
     Case("GET", "/api/groups/{group_id}/residents", members(200), params=GROUP),
+    # --- US4: コードの発行と無効化 ---
+    # 利用者用は所属していれば扱える。管理者用はオーナーに限る(FR-041)
+    Case("POST", "/api/groups/{group_id}/entries/resident/issue", members(200), params=GROUP),
+    Case("POST", "/api/groups/{group_id}/entries/resident/disable", members(200), params=GROUP),
+    Case("POST", "/api/groups/{group_id}/entries/admin/issue", owners(200), params=GROUP),
+    Case("POST", "/api/groups/{group_id}/entries/admin/disable", owners(200), params=GROUP),
+    # --- US4: 参加申請 ---
+    Case(
+        "POST",
+        "/api/entries/{token}/join",
+        {
+            "anon": "not_authenticated",
+            "outsider": 202,
+            # すでに未処理の申請があるので、同じ申請のまま受け付ける
+            "applicant": 202,
+            "member": 200,
+            "owner": 200,
+            "device": "not_authenticated",
+        },
+        body=lambda values: {"code": values["admin_code"]},
+        params={"token": "admin_token"},
+    ),
+    Case("GET", "/api/me/join-requests", logged_in(200)),
+    Case("GET", "/api/groups/{group_id}/join-requests", owners(200), params=GROUP),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/join-requests/{request_id}/approve",
+        owners(200),
+        params={**GROUP, "request_id": "join_request_id"},
+    ),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/join-requests/{request_id}/reject",
+        owners(200),
+        params={**GROUP, "request_id": "join_request_id"},
+    ),
+    # --- US4: メンバーと権限、通知 ---
+    Case("GET", "/api/groups/{group_id}/members", owners(200), params=GROUP),
+    Case(
+        "PUT",
+        "/api/groups/{group_id}/members/{admin_id}/role",
+        owners(200),
+        body={"role": "owner"},
+        params={**GROUP, "admin_id": "member_id"},
+    ),
+    Case("GET", "/api/groups/{group_id}/notifications", members(200), params=GROUP),
 ]
 
 
@@ -149,6 +195,7 @@ class World:
         factory.membership(self.group, member, "member")
         join = factory.join_request(self.group, applicant)
         factory.group(outsider, name="よそのグループ")
+        admin_entry = factory.issue_admin_code(self.group)
 
         resident = factory.resident(self.group, "たろう")
         device = factory.device(self.group, resident)
@@ -164,7 +211,8 @@ class World:
         self.values: dict[str, str] = {
             "group_id": self.group.id,
             "resident_token": factory.entry(self.group, "resident").entry_token,
-            "admin_token": factory.entry(self.group, "admin").entry_token,
+            "admin_token": admin_entry.entry_token,
+            "admin_code": admin_entry.code or "",
             "resident_code": factory.entry(self.group, "resident").code or "",
             "member_id": member.id,
             "owner_id": owner.id,
