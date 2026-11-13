@@ -125,7 +125,7 @@ test("利用開始の入力でエラーを表示したとき", async ({ page, br
   await page.getByLabel("おなまえ").fill("あ".repeat(20));
   await page.getByLabel("コード").fill("zzzzzz");
   await page.getByRole("button", { name: "はじめる" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
 
   const measured = await measure(page);
   expectReadable(measured);

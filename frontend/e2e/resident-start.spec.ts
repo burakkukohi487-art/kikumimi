@@ -54,7 +54,7 @@ test("コードが違うと案内が出て、入力した名前は残る", async
   await page.goto(entry.path);
   await fillAndStart(page, name, "zzzzzz");
 
-  await expect(page.getByRole("alert")).toHaveText("コードをもう一度確かめてみましょう");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("コードをもう一度確かめてみましょう");
   await expect(page).toHaveURL(new RegExp(`${entry.path}$`));
   await expect(page.getByLabel("おなまえ")).toHaveValue(name);
   await expect(page.getByLabel("コード")).toHaveValue("zzzzzz");
@@ -70,7 +70,7 @@ test("名前を入れずに押すと、名前の入力を案内する", async ({
   await page.goto(entry.path);
   await fillAndStart(page, "", entry.code);
 
-  await expect(page.getByRole("alert")).toHaveText("お名前を入れてみましょう(20文字まで)");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("お名前を入れてみましょう(20文字まで)");
   await expect(page.getByLabel("コード")).toHaveValue(entry.code);
 });
 
@@ -79,7 +79,7 @@ test("21文字以上の名前では、名前の入力を案内する", async ({ 
   await page.goto(entry.path);
   await fillAndStart(page, "あ".repeat(21), entry.code);
 
-  await expect(page.getByRole("alert")).toHaveText("お名前を入れてみましょう(20文字まで)");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("お名前を入れてみましょう(20文字まで)");
   await expect(page.getByLabel("おなまえ")).toHaveValue("あ".repeat(21));
 });
 
@@ -92,18 +92,18 @@ test("コードを5回間違えると、職員に伝えるよう案内する", a
   const button = page.getByRole("button", { name: "はじめる" });
   for (let i = 0; i < 4; i++) {
     await button.click();
-    await expect(page.getByRole("alert")).toHaveText("コードをもう一度確かめてみましょう");
+    await expect(page.locator("main").getByRole("alert")).toHaveText("コードをもう一度確かめてみましょう");
     // 次の送信を、前の送信が終わってから行う
     await expect(button).toBeEnabled();
   }
   await button.click();
-  await expect(page.getByRole("alert")).toHaveText("職員さんに伝えましょう");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("職員さんに伝えましょう");
 
   // 無効になった後は、正しいコードでも始められない
   await page.getByLabel("コード").fill(entry.code);
   await expect(button).toBeEnabled();
   await button.click();
-  await expect(page.getByRole("alert")).toHaveText("職員さんに伝えましょう");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("職員さんに伝えましょう");
   await expect(page).toHaveURL(new RegExp(`${entry.path}$`));
 });
 
