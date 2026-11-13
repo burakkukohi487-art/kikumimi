@@ -3,13 +3,15 @@
 権限の判定はすべてここに集め、各 API は依存として使う。画面の表示の分岐には頼らない(FR-033)。
 """
 
+from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock, errors
+from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError
 from app.models import Admin, AdminSession, Device, Membership
@@ -17,6 +19,9 @@ from app.security import hash_token
 
 ADMIN_COOKIE = "kikumimi_admin"
 DEVICE_COOKIE = "kikumimi_device"
+
+# Chrome は Cookie の期限を最長400日に制限する。利用者画面を開くたびに延長する(R5)
+DEVICE_COOKIE_MAX_AGE = int(timedelta(days=400).total_seconds())
 
 Db = Annotated[Session, Depends(get_db)]
 
@@ -149,3 +154,30 @@ def current_device(request: Request, db: Db) -> Device:
 
 
 CurrentDevice = Annotated[Device, Depends(current_device)]
+
+
+def set_device_cookie(response: Response, token: str, device: Device) -> None:
+    """端末の Cookie を発行、または期限を延長する。
+
+    端末に有効期間があるときは、Cookie の期限をその残りまでにする。期間そのものは
+    サーバー側で判定するので(FR-019)、これはブラウザに不要な Cookie を残さないためである。
+
+    Args:
+        response: Cookie を付ける応答。
+        token: 端末のトークン。
+        device: 端末。
+    """
+    max_age = DEVICE_COOKIE_MAX_AGE
+    if device.expires_at is not None:
+        remaining = int((device.expires_at - clock.utcnow()).total_seconds())
+        max_age = max(0, min(max_age, remaining))
+    response.set_cookie(
+        DEVICE_COOKIE,
+        token,
+        max_age=max_age,
+        path="/",
+        # スクリプトから読めないようにし、他サイトからの送信には付けない(R4、R13)
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().cookie_secure,
+    )

@@ -229,10 +229,12 @@ class TestDeviceState:
     ) -> None:
         info = factory.device(group)
         factory.use_device(client, info)
-        assert start(client, entry, "たろう").status_code == 201
+        response = start(client, entry, "たろう")
+        assert response.status_code == 201
         assert count(db, Device) == 1
         assert db.scalar(select(Device.resident_id)) is not None
-        assert client.cookies[DEVICE_COOKIE] == info.token
+        # 同じ端末を使い続けるので、トークンを発行し直さない
+        assert device_cookie_header(response).startswith(f"{DEVICE_COOKIE}={info.token};".lower())
 
 
 class TestTouch:
