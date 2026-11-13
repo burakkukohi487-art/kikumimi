@@ -137,3 +137,84 @@ class TestEntriesView:
         body = client.get(f"/api/groups/{group.id}/entries").json()
         assert "admin" not in body
         assert body["resident"]["status"] == "active"
+
+
+class TestResidents:
+    """利用者一覧(US3、FR-031)。"""
+
+    def test_lists_name_and_registration_date_only(
+        self, factory: Factory, client: TestClient, frozen_clock
+    ) -> None:
+        owner = factory.admin()
+        group = factory.group(owner)
+        first = factory.resident(group, "たろう")
+        # 登録順に並ぶことを確かめるため、登録の時刻をずらす(DATETIME は秒単位)
+        frozen_clock.advance(seconds=1)
+        second = factory.resident(group, "はなこ")
+        # 端末の有無は一覧に影響しない。切り替えた後も利用者は残る
+        factory.device(group, first)
+        factory.login(client, owner)
+
+        response = client.get(f"/api/groups/{group.id}/residents")
+        assert response.status_code == 200
+        body = response.json()
+        assert [r["name"] for r in body] == ["たろう", "はなこ"]
+        assert [r["id"] for r in body] == [first.id, second.id]
+        # 端末やグループの情報など、余計な項目を返さない
+        assert all(set(r) == {"id", "name", "created_at"} for r in body)
+        # ブラウザが現地時刻と取り違えないよう、UTC であることを明示する
+        pattern = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+        assert all(re.fullmatch(pattern, r["created_at"]) for r in body)
+
+    def test_empty_when_no_residents(self, factory: Factory, client: TestClient) -> None:
+        owner = factory.admin()
+        group = factory.group(owner)
+        factory.login(client, owner)
+
+        response = client.get(f"/api/groups/{group.id}/residents")
+        assert response.status_code == 200
+        assert response.json() == []
+
+    def test_residents_of_groups_do_not_mix(self, factory: Factory, client: TestClient) -> None:
+        # 2つのグループに所属する管理者でも、選んだグループの利用者だけが返る
+        admin = factory.admin()
+        first = factory.group(admin, name="ひだまり")
+        second = factory.group(admin, name="こもれび")
+        factory.resident(first, "たろう")
+        factory.resident(second, "はなこ")
+        # 同じ名前の利用者が別のグループにいても、混ざらない
+        factory.resident(second, "たろう")
+        factory.login(client, admin)
+
+        def names(group) -> list[str]:
+            body = client.get(f"/api/groups/{group.id}/residents").json()
+            return sorted(r["name"] for r in body)
+
+        assert names(first) == ["たろう"]
+        assert names(second) == ["たろう", "はなこ"]
+
+    def test_member_can_list_residents(self, factory: Factory, client: TestClient) -> None:
+        group = factory.group(factory.admin())
+        member = factory.admin()
+        factory.membership(group, member, "member")
+        factory.resident(group, "たろう")
+        factory.login(client, member)
+
+        body = client.get(f"/api/groups/{group.id}/residents").json()
+        assert [r["name"] for r in body] == ["たろう"]
+
+    def test_pending_name_request_does_not_add_a_resident(
+        self, factory: Factory, client: TestClient, new_client
+    ) -> None:
+        owner = factory.admin()
+        group = factory.group(owner)
+        entry = factory.entry(group)
+        for _ in range(2):
+            new_client().post(
+                f"/api/entries/{entry.entry_token}/resident",
+                json={"name": "たろう", "code": entry.code},
+            )
+        factory.login(client, owner)
+
+        body = client.get(f"/api/groups/{group.id}/residents").json()
+        assert [r["name"] for r in body] == ["たろう"]
