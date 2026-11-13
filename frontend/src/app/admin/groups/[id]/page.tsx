@@ -1,20 +1,70 @@
+import Link from "next/link";
+
 import { AdminHeader } from "@/components/AdminHeader";
 import { GroupNav } from "@/components/GroupNav";
+import { GroupSwitcher } from "@/components/GroupSwitcher";
 import { adminGet, requireAdmin } from "@/lib/auth";
-import type { Group } from "@/lib/types";
+import type { Group, ResidentSummary } from "@/lib/types";
 
-/** グループの画面。所属していないグループは 404 の画面にする(FR-031)。 */
+// 施設は日本にあるので、サーバーのタイムゾーンにかかわらず日本の日付で表示する
+const dateFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+});
+
+/**
+ * グループの画面。利用者の一覧を表示する。
+ *
+ * 所属していないグループは 404 の画面にする(FR-031)。一覧は API が所属を確かめて返すので、
+ * ここでは表示するだけである(FR-033)。
+ */
 export default async function GroupPage({ params }: PageProps<"/admin/groups/[id]">) {
   const { id } = await params;
   const path = `/admin/groups/${id}`;
   const me = await requireAdmin(path);
-  const group = await adminGet<Group>(`/api/groups/${encodeURIComponent(id)}`, path);
+  const groupApi = `/api/groups/${encodeURIComponent(id)}`;
+  const group = await adminGet<Group>(groupApi, path);
+  const [residents, groups] = await Promise.all([
+    adminGet<ResidentSummary[]>(`${groupApi}/residents`, path),
+    adminGet<Group[]>("/api/groups", path),
+  ]);
 
   return (
     <main className="admin">
       <AdminHeader email={me.email} />
+      <GroupSwitcher groups={groups} currentId={group.id} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />
+
+      <section className="admin-card" aria-labelledby="residents">
+        <h2 id="residents">利用者</h2>
+        {residents.length === 0 ? (
+          <p>
+            まだ利用者がいません。
+            <Link href={`${path}/invites`}>招待コード</Link>
+            の画面にある利用者用の入口とコードで、利用者を登録できます。
+          </p>
+        ) : (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">ユーザー名</th>
+                <th scope="col">登録日</th>
+              </tr>
+            </thead>
+            <tbody>
+              {residents.map((resident) => (
+                <tr key={resident.id}>
+                  <td>{resident.name}</td>
+                  <td>{dateFormat.format(new Date(resident.created_at))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
     </main>
   );
 }
