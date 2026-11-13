@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request, Response
 from app import clock
 from app.deps import DEVICE_COOKIE, CurrentDevice, Db, find_device, set_device_cookie
 from app.schemas import DeviceStateOut, EntryTokenOut
-from app.services.requests import device_state
+from app.services.requests import acknowledge_rejection, device_state, withdraw_name_request
 
 router = APIRouter(prefix="/api/device", tags=["device"])
 
@@ -40,4 +40,22 @@ def switch(device: CurrentDevice, db: Db) -> EntryTokenOut:
     """
     device.resident_id = None
     db.commit()
+    return EntryTokenOut(entry_token=device.last_entry.entry_token)
+
+
+@router.post("/withdraw")
+def withdraw(device: CurrentDevice, db: Db) -> EntryTokenOut:
+    """確認待ちの申請を取り下げる(FR-029)。
+
+    対象の申請がなくても 200 を返す。管理者が同時に承認していた場合は承認が有効になり、
+    画面は次の振り分けで利用者画面へ進む。
+    """
+    withdraw_name_request(db, device)
+    return EntryTokenOut(entry_token=device.last_entry.entry_token)
+
+
+@router.post("/acknowledge")
+def acknowledge(device: CurrentDevice, db: Db) -> EntryTokenOut:
+    """却下の案内を確認済みにする。画面が、別の名前を送信する直前に呼ぶ。"""
+    acknowledge_rejection(db, device)
     return EntryTokenOut(entry_token=device.last_entry.entry_token)
