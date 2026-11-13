@@ -35,14 +35,14 @@ class Case:
         method: HTTP メソッド。
         path: ルーターに登録したパスのテンプレート。
         expect: 立場ごとの期待値。数値なら成功のステータス、文字列ならエラーコード。
-        body: 送る JSON の本文。
+        body: 送る JSON の本文。`World.values` から本文を作る関数でもよい。
         params: パスの変数に入れる値の名前。`World.values` のキー。
     """
 
     method: str
     path: str
     expect: dict[str, int | str]
-    body: dict | None = None
+    body: dict | Callable[[dict[str, str]], dict] | None = None
     params: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -76,12 +76,18 @@ def members(ok: int) -> dict[str, int | str]:
     }
 
 
+def device_only(ok: int) -> dict[str, int | str]:
+    """端末の Cookie があれば使える API。管理者のログインでは使えない。"""
+    return {role: ok if role == "device" else "device_not_found" for role in ROLES}
+
+
 def owners(ok: int) -> dict[str, int | str]:
     """オーナーだけが使える API(FR-041)。"""
     return {**members(ok), "member": "owner_required"}
 
 
 GROUP = {"group_id": "group_id"}
+RESIDENT_ENTRY = {"token": "resident_token"}
 
 # 各ストーリーで行を追加する
 CASES: list[Case] = [
@@ -106,6 +112,21 @@ CASES: list[Case] = [
     Case("POST", "/api/groups", logged_in(201), body={"name": "新しいグループ"}),
     Case("GET", "/api/groups/{group_id}", members(200), params=GROUP),
     Case("GET", "/api/groups/{group_id}/entries", members(200), params=GROUP),
+    # --- US2: 入口からの入力と端末 ---
+    # 入口は URL を知っていれば誰でも開ける。利用者はログインしないためである
+    Case("GET", "/api/entries/{token}", same_for_all(200), params=RESIDENT_ENTRY),
+    Case(
+        "POST",
+        "/api/entries/{token}/resident",
+        # 管理者としてログインしていても、同じブラウザで利用者として始められる。
+        # 登録済みの端末だけは、切り替えるまで別の利用者になれない
+        {**same_for_all(201), "device": "device_busy"},
+        body=lambda values: {"name": "はなこ", "code": values["resident_code"]},
+        params=RESIDENT_ENTRY,
+    ),
+    Case("GET", "/api/device", same_for_all(200)),
+    Case("POST", "/api/device/touch", device_only(204)),
+    Case("POST", "/api/device/switch", device_only(200)),
 ]
 
 
@@ -198,6 +219,28 @@ def test_permission(
         assert response.json() == {"error": {"code": expected}}
     else:
         assert response.status_code == expected, response.text
+
+
+def test_device_cookie_does_not_open_admin_apis(
+    factory: Factory, new_client: Callable[[], TestClient]
+) -> None:
+    # 利用者の端末からは、管理者向けの情報を一切取得できない(SC-005)
+    world = World(factory, new_client)
+    device = world.clients["device"]
+    assert device.get("/api/device").json() == {"state": "registered", "name": "たろう"}
+    for case in CASES:
+        if case.expect["anon"] == "not_authenticated":
+            body = case.body(world.values) if callable(case.body) else case.body
+            response = device.request(case.method, world.path(case), json=body)
+            assert response.status_code == 401, case.id
+
+
+def test_admin_login_is_not_a_device(
+    factory: Factory, new_client: Callable[[], TestClient]
+) -> None:
+    # 管理者のログインだけでは、利用者の端末として扱わない
+    world = World(factory, new_client)
+    assert world.clients["owner"].get("/api/device").json() == {"state": "none"}
 
 
 def test_member_cannot_see_admin_entry(
