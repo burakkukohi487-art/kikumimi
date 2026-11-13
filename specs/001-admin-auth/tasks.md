@@ -144,7 +144,7 @@ description: "管理者認証と所属管理の実装タスク"
 ### Tests for User Story 3 ⚠️
 
 - [X] T055 [P] [US3] `backend/tests/test_groups.py` に利用者一覧の試験を追加する。ユーザー名と登録日のみを返すこと、複数のグループで混ざらないこと、利用者がいないと空の配列を返すことを確認する
-- [ ] T056 [P] [US3] `backend/tests/test_permissions.py` の表に `GET /api/groups/{id}/residents` の行を追加する。非所属と存在しない ID で応答が同じ 404 になること(SC-004)、端末の Cookie のみでは 401 になること(SC-005)を確認する
+- [X] T056 [P] [US3] `backend/tests/test_permissions.py` の表に `GET /api/groups/{id}/residents` の行を追加する。非所属と存在しない ID で応答が同じ 404 になること(SC-004)、端末の Cookie のみでは 401 になること(SC-005)を確認する
 - [ ] T057 [P] [US3] `frontend/e2e/isolation.spec.ts` を作成する。他のグループの URL で 404 の画面が出て情報が見えないこと、利用者の端末から管理画面を開くとログインを求められること、利用者として登録済みのブラウザでも管理者としてログインすれば管理画面を使えることを確認する
 
 ### Implementation for User Story 3

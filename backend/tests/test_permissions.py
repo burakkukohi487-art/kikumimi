@@ -127,6 +127,8 @@ CASES: list[Case] = [
     Case("GET", "/api/device", same_for_all(200)),
     Case("POST", "/api/device/touch", device_only(204)),
     Case("POST", "/api/device/switch", device_only(200)),
+    # --- US3: 利用者一覧 ---
+    Case("GET", "/api/groups/{group_id}/residents", members(200), params=GROUP),
 ]
 
 
@@ -254,3 +256,33 @@ def test_member_cannot_see_admin_entry(
     assert "admin" not in member
     assert "admin" in owner
     assert world.values["admin_token"] not in str(member)
+
+
+def test_other_group_looks_the_same_as_a_missing_group(
+    factory: Factory, new_client: Callable[[], TestClient]
+) -> None:
+    # 所属していないグループと存在しないグループで、応答に違いがあってはならない(SC-004)。
+    # 違いがあると、ID を試して他のグループの存在を確かめられる
+    world = World(factory, new_client)
+    missing = "00000000-0000-4000-8000-000000000000"
+    for role in ("outsider", "applicant"):
+        client = world.clients[role]
+        for suffix in ("", "/residents", "/entries"):
+            other = client.get(f"/api/groups/{world.values['group_id']}{suffix}")
+            none = client.get(f"/api/groups/{missing}{suffix}")
+            assert other.status_code == none.status_code == 404
+            assert other.json() == none.json() == {"error": {"code": "not_found"}}
+            assert dict(other.headers) == dict(none.headers)
+
+
+def test_outsider_and_applicant_cannot_see_residents(
+    factory: Factory, new_client: Callable[[], TestClient]
+) -> None:
+    # 申請中の管理者は、承認されるまで利用者の情報を取得できない(SC-011)
+    world = World(factory, new_client)
+    path = f"/api/groups/{world.values['group_id']}/residents"
+    assert "たろう" in world.clients["owner"].get(path).text
+    for role in ("anon", "outsider", "applicant", "device"):
+        response = world.clients[role].get(path)
+        assert response.status_code in (401, 404), role
+        assert "たろう" not in response.text
