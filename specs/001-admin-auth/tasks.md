@@ -188,7 +188,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T076 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用と管理者用のリンク、QR、状態、発行、無効化、管理者用の有効期限を追加する。管理者用はオーナーにのみ表示する
 - [X] T101 [US4] `frontend/src/app/admin/groups/[id]/invites/page.tsx` に、利用者用の「展示用(コード入り)」のリンクと QR を追加する。利用者用の再発行と無効化の前に、それまでのコード入りの QR が使えなくなることを確認のダイアログで表示する(FR-042、R17)
 - [X] T102 [US4] `frontend/src/app/(resident)/e/[token]/page.tsx` と `frontend/src/components/ResidentEntryForm.tsx` で、`?code=` があればコードを入力済みにし、表示後に `history.replaceState` でアドレスバーからコードを消す。照合は手で入力した場合と同じにする(R17)
-- [ ] T077 [P] [US4] `frontend/src/app/admin/e/[token]/page.tsx` と `frontend/src/components/JoinForm.tsx` を作成する。未ログインならログイン画面へ移動して戻す。入口の種別が違えば 404 の画面を表示する。結果の表示にはグループ名以外のグループの情報を使わない
+- [X] T077 [P] [US4] `frontend/src/app/admin/e/[token]/page.tsx` と `frontend/src/components/JoinForm.tsx` を作成する。未ログインならログイン画面へ移動して戻す。入口の種別が違えば 404 の画面を表示する。結果の表示にはグループ名以外のグループの情報を使わない
 - [ ] T078 [P] [US4] `frontend/src/app/admin/groups/[id]/requests/page.tsx` を作成する。オーナーには参加申請の一覧と承認、却下を表示する
 - [ ] T079 [P] [US4] `frontend/src/app/admin/groups/[id]/members/page.tsx` を作成する。メンバーの一覧と権限の付与、取り消しを表示し、`last_owner` の理由を表示する。403 のときは権限がないことを案内する
 - [ ] T080 [US4] `frontend/src/components/NotificationBanner.tsx` を作成して `frontend/src/app/admin/groups/[id]/page.tsx` に組み込む。30秒ごとに通知を再取得し(R9)、申請の画面と招待の画面へ案内する
