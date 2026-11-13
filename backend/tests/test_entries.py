@@ -211,24 +211,19 @@ class TestFailedAttempts:
 # ---------- US4: コードの発行と無効化 ----------
 
 
-@pytest.fixture
-def owner_client(factory: Factory, group: CareGroup, new_client) -> TestClient:
-    owner_id = factory_owner_id(group)
-    return factory.login(new_client(), _admin(owner_id))
-
-
-def factory_owner_id(group: CareGroup) -> str:
+def owner_of(group: CareGroup) -> Admin:
+    """グループのオーナーを返す。`group` の fixture はオーナーを作るが、返さないため。"""
     with TestSession() as s:
         return s.scalar(
-            select(Membership.admin_id).where(
-                Membership.group_id == group.id, Membership.role == "owner"
-            )
+            select(Admin)
+            .join(Membership, Membership.admin_id == Admin.id)
+            .where(Membership.group_id == group.id, Membership.role == "owner")
         )
 
 
-def _admin(admin_id: str) -> Admin:
-    with TestSession() as s:
-        return s.get(Admin, admin_id)
+@pytest.fixture
+def owner_client(factory: Factory, group: CareGroup, new_client) -> TestClient:
+    return factory.login(new_client(), owner_of(group))
 
 
 @pytest.fixture

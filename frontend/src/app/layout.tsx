@@ -2,11 +2,13 @@ import type { Metadata, Viewport } from "next";
 
 import "./globals.css";
 
+/** ブラウザのタブや共有のときに表示する、サイトの名前と説明。 */
 export const metadata: Metadata = {
   title: "kikumimi",
   description: "話し相手と見守りの kikumimi",
 };
 
+/** スマホやタブレットで、画面の幅に合わせて表示する。拡大は妨げない(利用者が文字を大きくできるように)。 */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
