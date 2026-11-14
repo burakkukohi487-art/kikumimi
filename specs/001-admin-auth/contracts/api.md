@@ -54,6 +54,8 @@
 | GET `/api/groups/{id}/members` | オーナー | なし | 200 `[{admin_id, email, role}]` | |
 | PUT `/api/groups/{id}/members/{adminId}/role` | オーナー | `role` | 200 | 409 `last_owner` |
 
+役割の変更は、グループの行をロックしてから、操作者がまだオーナーかを確かめ直す。ロックを待つ間に別のオーナーが操作者の権限を取り消していた場合は、403 `owner_required` を返す。
+
 ## 入口とコードの管理
 
 | メソッドとパス | 権限 | 本文 | 成功 |
@@ -123,7 +125,7 @@
 
 | メソッドとパス | 権限 | 成功 | 主なエラー |
 |---|---|---|---|
-| GET `/api/me/join-requests` | ログイン | 200 `[{id, group_name, status, created_at}]` | |
+| GET `/api/me/join-requests` | ログイン | 200 `[{id, group_name, status, created_at}]`(グループごとに最新の1件) | |
 | GET `/api/groups/{id}/join-requests` | オーナー | 200 `[{id, email, created_at}]`(未処理のみ) | |
 | POST `/api/groups/{id}/join-requests/{requestId}/approve` | オーナー | 200 | 409 `already_decided` |
 | POST `/api/groups/{id}/join-requests/{requestId}/reject` | オーナー | 200 | 409 `already_decided` |
