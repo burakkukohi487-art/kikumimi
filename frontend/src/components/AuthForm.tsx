@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import { useHydrated } from "@/lib/hydration";
 import { adminMessage } from "@/lib/messages";
 
 type Props = {
@@ -25,6 +26,7 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const hydrated = useHydrated();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -50,6 +52,7 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
         メールアドレス
         <input
           className="admin-input"
+          disabled={!hydrated}
           type="email"
           autoComplete="email"
           required
@@ -61,6 +64,7 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
         パスワード
         <input
           className="admin-input"
+          disabled={!hydrated}
           type="password"
           autoComplete={endpoint === "/api/auth/login" ? "current-password" : "new-password"}
           required
@@ -78,7 +82,7 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
           {error}
         </p>
       )}
-      <button className="admin-button" type="submit" disabled={submitting}>
+      <button className="admin-button" type="submit" disabled={submitting || !hydrated}>
         {submitLabel}
       </button>
     </form>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import { useHydrated } from "@/lib/hydration";
 import { adminMessage } from "@/lib/messages";
 import type { Group } from "@/lib/types";
 
@@ -13,6 +14,7 @@ export function CreateGroupForm() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const hydrated = useHydrated();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -33,6 +35,7 @@ export function CreateGroupForm() {
         グループ名
         <input
           className="admin-input"
+          disabled={!hydrated}
           required
           maxLength={50}
           value={name}
@@ -45,7 +48,7 @@ export function CreateGroupForm() {
           {error}
         </p>
       )}
-      <button className="admin-button" type="submit" disabled={submitting}>
+      <button className="admin-button" type="submit" disabled={submitting || !hydrated}>
         作成する
       </button>
     </form>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import { useHydrated } from "@/lib/hydration";
 import { adminMessage } from "@/lib/messages";
 
 type Props = {
@@ -23,6 +24,7 @@ export function JoinForm({ token }: Props) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const hydrated = useHydrated();
   const [result, setResult] = useState<JoinResult | null>(null);
 
   async function onSubmit(event: FormEvent) {
@@ -65,6 +67,7 @@ export function JoinForm({ token }: Props) {
         招待コード
         <input
           className="admin-input"
+          disabled={!hydrated}
           required
           autoComplete="off"
           autoCapitalize="none"
@@ -78,7 +81,7 @@ export function JoinForm({ token }: Props) {
           {error}
         </p>
       )}
-      <button className="admin-button" type="submit" disabled={submitting}>
+      <button className="admin-button" type="submit" disabled={submitting || !hydrated}>
         参加を申請する
       </button>
     </form>

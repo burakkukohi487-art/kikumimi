@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import { useHydrated } from "@/lib/hydration";
 import { residentMessage } from "@/lib/messages";
 
 type Props = {
@@ -29,6 +30,7 @@ export function ResidentEntryForm({ token, initialCode = "", rejected = false }:
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const hydrated = useHydrated();
 
   useEffect(() => {
     // アドレスバーや履歴にコードを残さない。画面を見せたり、URL を共有したりしたときに
@@ -91,6 +93,7 @@ export function ResidentEntryForm({ token, initialCode = "", rejected = false }:
         おなまえ
         <input
           className="resident-input"
+          disabled={!hydrated}
           type="text"
           name="name"
           autoComplete="off"
@@ -102,6 +105,7 @@ export function ResidentEntryForm({ token, initialCode = "", rejected = false }:
         コード
         <input
           className="resident-input"
+          disabled={!hydrated}
           type="text"
           name="code"
           // 英数字のコードなので、先頭の大文字化や変換の候補で入力を乱さない
@@ -118,7 +122,7 @@ export function ResidentEntryForm({ token, initialCode = "", rejected = false }:
           {error}
         </p>
       )}
-      <button className="resident-primary" type="submit" disabled={submitting}>
+      <button className="resident-primary" type="submit" disabled={submitting || !hydrated}>
         はじめる
       </button>
     </form>
