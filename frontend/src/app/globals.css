@@ -15,6 +15,7 @@
   --danger: #a33a2c;
   --notice-bg: #fff2cc;
   --surface: #ffffff;
+  --link: #1a56c4;
   /* 高齢の利用者に読みやすいよう、背景との明暗差を大きくした配色のみを使う */
   color-scheme: light;
 }
@@ -295,14 +296,15 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* 招待コード。口頭や手書きで伝えるので、大きく太くして読み取りやすくする */
 .admin-code {
-  font-family: ui-monospace, Consolas, monospace;
   font-size: 28px;
-  letter-spacing: 0.15em;
+  font-weight: bold;
 }
 
+/* 入口のリンク。ほかの文と見分けられるよう、リンクと同じ青にする */
 .admin-url {
-  font-family: ui-monospace, Consolas, monospace;
+  color: var(--link);
   overflow-wrap: anywhere;
 }
 
