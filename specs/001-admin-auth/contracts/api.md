@@ -20,8 +20,10 @@
 
 | メソッドとパス | 権限 | 本文 | 成功 | 主なエラー |
 |---|---|---|---|---|
-| POST `/api/auth/register` | 公開 | `name`, `email`, `password` | 201、Cookie 発行 | 409 `email_taken`、422 `validation_error` |
-| POST `/api/auth/login` | 公開 | `email`, `password` | 200、Cookie 発行 | 401 `invalid_credentials` |
+| POST `/api/auth/register` | 公開 | `name`, `email`, `password` | 201、Cookie 発行 | 409 `email_taken`、409 `device_in_use`、422 `validation_error` |
+| POST `/api/auth/login` | 公開 | `email`, `password` | 200、Cookie 発行 | 401 `invalid_credentials`、409 `device_in_use` |
+
+register と login は、利用者として利用中(登録済みまたは確認待ち)の端末の Cookie があれば、メールアドレスやパスワードを確かめる前に 409 `device_in_use` を返す(FR-044、R19)。
 | POST `/api/auth/logout` | ログイン | なし | 204、Cookie 削除 | |
 | GET `/api/auth/me` | ログイン | なし | 200 `{id, name, email}` | |
 
@@ -97,6 +99,7 @@
 |---|---|---|---|
 | GET `/api/entries/{token}` | 公開 | なし | 200 `{kind}` |
 | POST `/api/entries/{token}/resident` | 公開 | `name`, `code` | 下記 |
+| GET `/api/entries/{token}/join` | ログイン | なし | 下記 |
 | POST `/api/entries/{token}/join` | ログイン | `code` | 下記 |
 
 入口が存在しない、または種別が違う場合は 404 `not_found` を返す。グループ名は返さない(FR-040)。
@@ -109,8 +112,17 @@
 | 同名があり申請を作成 | 202 `{state:"pending"}`、端末の Cookie 発行 |
 | コードの誤り | 400 `invalid_code` |
 | 入力により無効化、または有効なコードなし | 409 `code_unavailable` |
+| 管理者としてログイン中のブラウザ | 409 `admin_logged_in`(コードを照合せず、入力ミスにも数えない。FR-044) |
 | 端末がすでに登録済みまたは確認待ち | 409 `device_busy` |
 | ユーザー名の形式が不正 | 422 `validation_error` |
+
+**GET `/join` の応答**(コードを入力する前の、自分の状態。FR-045)
+
+| 状況 | 応答 |
+|---|---|
+| すでに所属 | 200 `{status:"already_member", group_name, group_id}` |
+| 未処理の申請あり | 200 `{status:"pending", group_name}` |
+| どちらでもない(却下された場合を含む) | 200 `{status:"none"}`(グループ名は返さない) |
 
 **`/join` の応答**
 

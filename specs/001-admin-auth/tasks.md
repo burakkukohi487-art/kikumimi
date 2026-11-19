@@ -234,7 +234,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T095 [P] `backend/tests/test_permissions.py` を見直し、`contracts/api.md` のすべての API が表にあることと、確認対象から除外した API がないことを確認する
 - [X] T096 `backend/` と `frontend/` で `ruff check .`、`npm run lint`、`npx tsc --noEmit` を実行し、指摘をすべて解消する
 - [X] T097 `backend/app/` と `frontend/src/` を見直し、`CLAUDE.md` のコメントの決まり(docstring、TSDoc、`TODO(kikumimi):` の形式)を満たすようにする
-- [ ] T098 `specs/001-admin-auth/quickstart.md` の手順をすべて実行する。起動、自動試験、`npx playwright test e2e/demo.spec.ts --repeat-each=5`、手動のシナリオ1〜5を確認し、`APP_BASE_URL` を LAN のアドレスにしてタブレットとスマホから QR で入口を開けることも確認する。SC-001 と SC-002 は自動試験では測れないので、初めて使う人に操作してもらい、時間を測る
+- [X] T098 `specs/001-admin-auth/quickstart.md` の手順をすべて実行する。起動、自動試験、`npx playwright test e2e/demo.spec.ts --repeat-each=5`、手動のシナリオ1〜5を確認し、`APP_BASE_URL` を LAN のアドレスにしてタブレットとスマホから QR で入口を開けることも確認する。SC-001 と SC-002 は自動試験では測れないので、初めて使う人に操作してもらい、時間を測る
 
 ---
 
@@ -368,3 +368,13 @@ spec では US1 と US2 がともに P1 である。US1 だけでは利用者の
 - [X] T110 `frontend/src/app/admin/e/[token]/page.tsx` で、`AdminHeader` 以外の要素(見出し、案内、`JoinForm`)を `main` で囲み、左右中央にそろえる。`AdminHeader` は `main` の外に出し、外側の要素(例: `<div className="admin">`)に置く。`JoinForm` の結果の表示も同じ配置にする per US4/AC2(partial)
 - [X] T111 [US1] 管理者の名前を backend に追加する。`backend/app/models.py` の `Admin` に `name`(`VARCHAR(20)`、NOT NULL、UNIQUE なし)を加え、`backend/alembic/versions/0001_initial.py` の `admins` にも同じ列を加える。本機能は main に未マージで、残すべき既存のデータがないので、マイグレーションを分けず、既存の行も埋めない。手元の DB は `docker compose down -v` で作り直す(`test_schema.py` でモデルとマイグレーションの一致を確かめる)。`backend/app/schemas.py` の `RegisterRequest` に `name` を加え、NFC に正規化して前後の空白(全角を含む)を除き、1〜20文字を検証する(利用者の名前と同じ処理を使う)。`backend/app/routers/auth.py` の register で保存し、register、login、me の応答と `GET /api/groups/{id}/members`、`GET /api/groups/{id}/join-requests` の応答に `name` を含める。`backend/tests/test_auth.py` に、名前の正規化と長さ、同じ名前でも別のメールアドレスなら登録できることの試験を追加し、`test_groups.py` と `test_join_requests.py` で応答に `name` があることを確認する per FR-001、FR-043(missing)
 - [X] T112 [US1] `frontend/src/components/AuthForm.tsx` の登録の画面に「名前(ニックネーム)」の入力欄を、メールアドレスより前に追加する。欄の下に「名前は、同じグループの他の管理者に表示されます。見分けやすいよう、同じグループに同じ名前の人がいないか確かめてください」という注意書きを置く。`frontend/src/lib/types.ts` の `Me`、`Member`、`JoinRequestForOwner` に `name` を加え、`AdminHeader` では名前を、メンバーの画面と参加申請の一覧では名前とメールアドレスを並べて表示する(名前が重なっても見分けられるよう、メールアドレスは残す)。`frontend/e2e/helpers.ts` の登録の補助関数と、登録の画面を操作する試験(`admin-auth.spec.ts`、`demo.spec.ts`、`before-hydration.spec.ts`)を名前の入力に合わせ、注意書きが表示されることも確認する per FR-043(missing)
+
+---
+
+## Phase 10: Convergence
+
+- [ ] T113 1つのブラウザで管理者と利用者を同時に使わせない。先に使っている方を優先する(R19)。backend: `backend/app/routers/auth.py` の register と login で、認証情報を確かめる前に、Cookie の端末が登録済みまたは確認待ちなら 409 `device_in_use` を返す。`backend/app/services/entries.py` の利用者の入力では、コードを照合する前に、有効な管理者のログインがあれば 409 `admin_logged_in` を返す(入力ミスに数えない)。エラーコードは `backend/app/errors.py` に加える。`backend/tests/test_permissions.py` の resident、register、login の行を新しい期待値にし、`test_auth.py` と `test_residents.py` に、拒否されることと、切り替えや取り下げ、ログアウトの後は使えることの試験を追加する。frontend: `/admin/login` と `/admin/register` は、利用中の端末では入力欄の代わりに、利用者の画面で「利用者を切り替える」か「ちがう名前で入れなおす」を押してからログインするよう案内する。`/e/[token]` は、ログイン中なら入力欄の代わりに、ログアウトしてから始めるよう案内する。`frontend/src/lib/messages.ts` に文言を加え、`frontend/e2e/isolation.spec.ts` の、利用者として登録済みのブラウザで管理者としてログインする試験を、拒否されることの試験に改める。同じコンテキストで管理者と利用者を使っている試験は、別のコンテキストに分ける per FR-044、US2/AC4(contradicts)
+- [ ] T114 管理者用の入口を開いた時点で、参加済みや申請中であることを表示する。`backend/app/routers/entries.py` に `GET /api/entries/{token}/join` を追加し、所属していれば `{status:"already_member", group_name, group_id}`、未処理の申請があれば `{status:"pending", group_name}`、どちらでもなければ `{status:"none"}` を返す(グループ名を返さない)。利用者用の入口と存在しない入口は 404 にする。`backend/tests/test_join_requests.py` と `test_permissions.py` に試験と行を加える。`frontend/src/app/admin/e/[token]/page.tsx` はこの状態を取得し、参加済みならグループへのリンクを、申請中なら申請中であることを、入力欄の代わりに表示する。`frontend/e2e/invites.spec.ts` の、参加済みの管理者の試験を、入口を開いた時点で表示される形に改め、申請中の場合も確かめる per FR-045、US4/AC6(partial)
+- [ ] T115 `frontend/src/app/admin/groups/[id]/requests/page.tsx` で、同名の申請の説明文(承認と却下の意味)を、未処理の申請があるときだけ表示する。申請がないときは「未処理の申請はありません。」だけにする。`frontend/e2e/invites.spec.ts` などで、申請がないときに説明文が出ないことを確かめる per US5/AC2(partial)
+- [ ] T116 `frontend/src/components/GroupSwitcher.tsx` を、横に並べるリンクから、プルダウン(`<select>`)で選んで移動する形にする。ラベルは「グループ」とし、今のグループを選択済みにする。画面の準備ができる前は操作できないようにする(`useHydrated`)。選ぶと移動することを `frontend/e2e/isolation.spec.ts` などで確かめる per FR-008、US3/AC2(partial)
+- [ ] T117 `frontend/src/app/admin/groups/new/page.tsx` を、`/admin/e/[token]` と同じく、`AdminHeader` を `main` の外に出し、本文を `main.admin-centered` で囲んで左右中央にそろえる。`frontend/e2e/admin-auth.spec.ts` の中央の試験に `/admin/groups/new` を加える per US1/AC6(partial)
