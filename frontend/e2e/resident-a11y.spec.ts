@@ -127,6 +127,11 @@ test("利用開始の入力(/e/[token])", async ({ page, browser }) => {
 
 test("スクロールバーが出ても、画面が左右に揺れない", async ({ page }) => {
   await page.goto("/");
+  // 試験の Chromium はスクロールバーの幅が0で、下の位置の比較だけでは揺れを再現できない。
+  // 揺れを防ぐ指定そのものが効いていることを確かめる
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter),
+  ).toBe("stable");
   const main = page.locator("main");
   const before = (await main.boundingBox())!.x;
 
