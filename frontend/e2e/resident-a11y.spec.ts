@@ -125,6 +125,26 @@ test("利用開始の入力(/e/[token])", async ({ page, browser }) => {
   expect(measured.inputCount).toBe(2);
 });
 
+test("スクロールバーが出ても、画面が左右に揺れない", async ({ page }) => {
+  await page.goto("/");
+  const main = page.locator("main");
+  const before = (await main.boundingBox())!.x;
+
+  // 内容を縦に長くして、スクロールバーが出る状態にする
+  await page.evaluate(() => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "3000px";
+    document.body.append(spacer);
+  });
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(
+    page.viewportSize()!.height,
+  );
+
+  expect((await main.boundingBox())!.x).toBe(before);
+  const measured = await measure(page);
+  expect(measured.overflowing, "画面の横にはみ出した要素").toEqual([]);
+});
+
 test("利用開始の入力でエラーを表示したとき", async ({ page, browser }) => {
   const entry = await prepareEntry(browser);
   await page.goto(entry.path);

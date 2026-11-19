@@ -30,6 +30,12 @@ body {
   overflow-x: hidden;
 }
 
+html {
+  /* スクロールバーの幅を常に空けておく。内容の長さでスクロールバーが出たり消えたりしても、
+     中央に置いた画面が左右に揺れないようにするため */
+  scrollbar-gutter: stable;
+}
+
 body {
   min-height: 100vh;
   background: var(--bg);
