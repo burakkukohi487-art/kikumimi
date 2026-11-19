@@ -28,12 +28,15 @@ export default async function AdminEntryPage({ params }: PageProps<"/admin/e/[to
     throw error;
   }
 
+  // ヘッダーは画面の共通部分なので main の外に置き、本文だけを main で囲んで中央にそろえる
   return (
-    <main className="admin">
+    <div className="admin">
       <AdminHeader me={me} />
-      <h1>グループへの参加</h1>
-      <p>オーナーから伝えられた招待コードを入力してください。</p>
-      <JoinForm token={token} />
-    </main>
+      <main className="admin-centered">
+        <h1>グループへの参加</h1>
+        <p>オーナーから伝えられた招待コードを入力してください。</p>
+        <JoinForm token={token} />
+      </main>
+    </div>
   );
 }

@@ -369,6 +369,42 @@ test.describe("入力ミスによる無効化の通知", () => {
   });
 });
 
+test("参加の申請の画面は、ヘッダーの外の本文を main で囲み、左右中央にそろえる", async ({
+  page,
+  context,
+  browser,
+}) => {
+  await registerAdmin(context);
+  const group = await createGroup(context);
+  const invite = await issueAdminCode(context, group.id);
+
+  const applicant = await newContext(browser);
+  await registerAdmin(applicant);
+  const applicantPage = await applicant.newPage();
+  await applicantPage.goto(pathOf(invite.url));
+
+  const main = applicantPage.locator("main");
+  await expect(main.locator("header")).toHaveCount(0);
+  await expect(applicantPage.locator("header")).toBeVisible();
+  const width = applicantPage.viewportSize()!.width;
+  const centerOf = async (target: ReturnType<Page["locator"]>) => {
+    const box = (await target.boundingBox())!;
+    return box.x + box.width / 2;
+  };
+  for (const target of [main.getByRole("heading", { level: 1 }), main.locator("form")]) {
+    expect(Math.abs((await centerOf(target)) - width / 2)).toBeLessThan(12);
+  }
+
+  // 申請した後の結果も、同じく中央に出す
+  await main.getByLabel("招待コード").fill(invite.code);
+  await main.getByRole("button", { name: "参加を申請する" }).click();
+  const result = main.getByRole("status");
+  await expect(result).toContainText("への参加を申請しました");
+  expect(Math.abs((await centerOf(result)) - width / 2)).toBeLessThan(12);
+  await applicant.close();
+  await page.close();
+});
+
 test.describe("オーナー権限", () => {
   test("権限を付与して取り消せる。最後のオーナーは取り消せず、理由を表示する", async ({
     page,

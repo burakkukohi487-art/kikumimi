@@ -13,7 +13,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
     dest === "/admin" ? "/admin/register" : `/admin/register?next=${encodeURIComponent(dest)}`;
 
   return (
-    <main className="admin admin-auth">
+    <main className="admin admin-centered">
       <h1>管理者ログイン</h1>
       {/* 操作の途中で移されたとき、なぜログイン画面なのかを伝える。決まった理由だけを出す */}
       {isLoginReason(reason) && (

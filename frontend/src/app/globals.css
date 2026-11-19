@@ -215,14 +215,19 @@ body {
   max-width: 420px;
 }
 
-/* ログインと登録の画面。入力欄だけの短い画面なので、左に寄せず中央に置く */
-.admin-auth {
+/* ログイン、登録、参加の申請の画面。入力欄だけの短い画面なので、左に寄せず中央に置く */
+.admin-centered {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   align-items: center;
   text-align: center;
 }
 
-.admin-auth .admin-form {
+.admin-centered .admin-form,
+.admin-centered .admin-card {
   width: 100%;
+  max-width: 420px;
   /* 見出しは中央でも、ラベルと入力欄は左から読めるようにする */
   text-align: left;
 }

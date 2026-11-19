@@ -11,7 +11,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/admin/r
     dest === "/admin" ? "/admin/login" : `/admin/login?next=${encodeURIComponent(dest)}`;
 
   return (
-    <main className="admin admin-auth">
+    <main className="admin admin-centered">
       <h1>アカウント登録</h1>
       <AuthForm endpoint="/api/auth/register" submitLabel="登録する" next={dest} />
       <p>
