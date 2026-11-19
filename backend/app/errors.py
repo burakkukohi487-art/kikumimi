@@ -15,6 +15,9 @@ INVALID_CREDENTIALS = "invalid_credentials"
 INVALID_CODE = "invalid_code"
 CODE_UNAVAILABLE = "code_unavailable"
 DEVICE_BUSY = "device_busy"
+# 1つのブラウザで管理者と利用者を同時に使わせない(FR-044、R19)
+DEVICE_IN_USE = "device_in_use"
+ADMIN_LOGGED_IN = "admin_logged_in"
 ALREADY_DECIDED = "already_decided"
 LAST_OWNER = "last_owner"
 

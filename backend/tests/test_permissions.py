@@ -24,6 +24,8 @@ ERROR_STATUS = {
     "not_found": 404,
     "owner_required": 403,
     "device_busy": 409,
+    "device_in_use": 409,
+    "admin_logged_in": 409,
 }
 
 
@@ -92,16 +94,17 @@ RESIDENT_ENTRY = {"token": "resident_token"}
 # 各ストーリーで行を追加する
 CASES: list[Case] = [
     # --- US1: 管理者アカウント ---
+    # 利用者として利用中の端末では、管理者として登録もログインもできない(FR-044)
     Case(
         "POST",
         "/api/auth/register",
-        same_for_all(201),
+        {**same_for_all(201), "device": "device_in_use"},
         body={"name": "あたらしい", "email": "new-admin@example.com", "password": "password123"},
     ),
     Case(
         "POST",
         "/api/auth/login",
-        same_for_all(200),
+        {**same_for_all(200), "device": "device_in_use"},
         # World の最初の管理者(オーナー)の認証情報
         body={"email": "admin1@example.com", "password": "password123"},
     ),
@@ -118,9 +121,13 @@ CASES: list[Case] = [
     Case(
         "POST",
         "/api/entries/{token}/resident",
-        # 管理者としてログインしていても、同じブラウザで利用者として始められる。
-        # 登録済みの端末だけは、切り替えるまで別の利用者になれない
-        {**same_for_all(201), "device": "device_busy"},
+        # 管理者としてログイン中のブラウザでは、利用者として始められない(FR-044)。
+        # 登録済みの端末は、切り替えるまで別の利用者になれない
+        {
+            **dict.fromkeys(LOGGED_IN, "admin_logged_in"),
+            "anon": 201,
+            "device": "device_busy",
+        },
         body=lambda values: {"name": "はなこ", "code": values["resident_code"]},
         params=RESIDENT_ENTRY,
     ),
@@ -151,6 +158,8 @@ CASES: list[Case] = [
         body=lambda values: {"code": values["admin_code"]},
         params={"token": "admin_token"},
     ),
+    # 入口を開いた時点の自分の状態。グループ名は、所属か申請中の管理者にだけ返す(FR-045)
+    Case("GET", "/api/entries/{token}/join", logged_in(200), params={"token": "admin_token"}),
     Case("GET", "/api/me/join-requests", logged_in(200)),
     Case("GET", "/api/groups/{group_id}/join-requests", owners(200), params=GROUP),
     Case(

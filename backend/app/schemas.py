@@ -204,6 +204,19 @@ class JoinResultOut(BaseModel):
     status: Literal["pending", "already_member"]
 
 
+class JoinStatusOut(BaseModel):
+    """管理者用の入口での、コードを入力する前の自分の状態(FR-045)。
+
+    所属も申請もしていない管理者には、グループ名を返さない(FR-040)。入口の URL を
+    知っただけでは、どのグループのものかが分からないようにするためである。
+    """
+
+    status: Literal["already_member", "pending", "none"]
+    group_name: str | None = None
+    # 参加済みのときだけ返し、画面がグループへのリンクを出せるようにする
+    group_id: str | None = None
+
+
 class MyJoinRequestOut(BaseModel):
     """自分が出した参加申請。グループ名と状態のほかは、グループの情報を返さない。"""
 

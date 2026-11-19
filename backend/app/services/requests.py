@@ -14,7 +14,13 @@ from app.models import (
     NameRequest,
     Resident,
 )
-from app.schemas import DeviceStateOut, JoinResultOut, MyJoinRequestOut, NotificationsOut
+from app.schemas import (
+    DeviceStateOut,
+    JoinResultOut,
+    JoinStatusOut,
+    MyJoinRequestOut,
+    NotificationsOut,
+)
 from app.services.entries import check_code, lock_entry
 
 
@@ -95,6 +101,45 @@ def create_join_request(db: Session, entry_token: str, code: str, admin: Admin) 
         db.add(JoinRequest(group_id=entry.group_id, admin_id=admin.id, status="pending"))
     db.commit()
     return JoinResultOut(group_name=group_name, status="pending")
+
+
+def join_status(db: Session, entry_token: str, admin: Admin) -> JoinStatusOut:
+    """管理者用の入口での、自分の参加の状態を返す(FR-045)。
+
+    参加済みや申請中の管理者が、コードを入力して初めて状態を知るのは不便なので、
+    入口を開いた時点で知らせる。グループ名は、すでに知っている管理者にだけ返す。
+    却下された管理者は申請し直せるので `none` とする。
+
+    Args:
+        db: DB の Session。
+        entry_token: URL の入口のトークン。
+        admin: ログイン中の管理者。
+
+    Returns:
+        参加の状態。
+
+    Raises:
+        ApiError: 404 `not_found`。入口が存在しないか、利用者用の場合。
+    """
+    entry = db.scalar(
+        select(GroupEntry).where(GroupEntry.entry_token == entry_token, GroupEntry.kind == "admin")
+    )
+    if entry is None:
+        raise ApiError(404, errors.NOT_FOUND)
+    if db.get(Membership, {"group_id": entry.group_id, "admin_id": admin.id}) is not None:
+        return JoinStatusOut(
+            status="already_member", group_name=entry.group.name, group_id=entry.group_id
+        )
+    pending = db.scalar(
+        select(JoinRequest.id).where(
+            JoinRequest.group_id == entry.group_id,
+            JoinRequest.admin_id == admin.id,
+            JoinRequest.status == "pending",
+        )
+    )
+    if pending is not None:
+        return JoinStatusOut(status="pending", group_name=entry.group.name)
+    return JoinStatusOut(status="none")
 
 
 def decide_join_request(

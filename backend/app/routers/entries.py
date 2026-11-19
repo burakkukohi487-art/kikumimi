@@ -11,6 +11,7 @@ from app.deps import (
     CurrentAdmin,
     CurrentMembership,
     Db,
+    NoAdminLoggedIn,
     OwnerMembership,
     set_device_cookie,
 )
@@ -22,6 +23,7 @@ from app.schemas import (
     EntryInfoOut,
     JoinRequestCreate,
     JoinResultOut,
+    JoinStatusOut,
     ResidentEntryOut,
     ResidentStartRequest,
 )
@@ -33,7 +35,7 @@ from app.services.entries import (
     resident_entry_view,
     start_resident,
 )
-from app.services.requests import create_join_request
+from app.services.requests import create_join_request, join_status
 
 router = APIRouter(tags=["entries"])
 
@@ -82,6 +84,12 @@ def disable_admin_code(owner: OwnerMembership, db: Db) -> AdminEntryOut:
     return admin_entry_view(disable_code(db, owner.group_id, "admin"))
 
 
+@router.get("/api/entries/{token}/join", response_model_exclude_none=True)
+def get_join_status(token: str, admin: CurrentAdmin, db: Db) -> JoinStatusOut:
+    """管理者用の入口での、コードを入力する前の自分の状態を返す(FR-045)。"""
+    return join_status(db, token, admin)
+
+
 @router.post("/api/entries/{token}/join")
 def post_join(
     token: str, body: JoinRequestCreate, admin: CurrentAdmin, response: Response, db: Db
@@ -108,7 +116,11 @@ def get_entry(token: str, db: Db) -> EntryInfoOut:
     return EntryInfoOut(kind=kind)
 
 
-@router.post("/api/entries/{token}/resident", response_model_exclude_none=True)
+@router.post(
+    "/api/entries/{token}/resident",
+    response_model_exclude_none=True,
+    dependencies=[NoAdminLoggedIn],
+)
 def post_resident(
     token: str, body: ResidentStartRequest, request: Request, response: Response, db: Db
 ) -> DeviceStateOut:

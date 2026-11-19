@@ -205,6 +205,36 @@ class TestRegister:
         assert factory.entry(group).failed_attempts == 0
 
 
+class TestNotWhileLoggedInAsAdmin:
+    """管理者としてログイン中のブラウザでは、利用者として始められない(FR-044、R19)。"""
+
+    def test_logged_in_admin_cannot_start(
+        self, client: TestClient, entry: GroupEntry, factory: Factory, db: Session
+    ) -> None:
+        factory.login(client, factory.admin())
+        response = start(client, entry, "はなこ")
+        assert response.status_code == 409
+        assert response.json() == {"error": {"code": "admin_logged_in"}}
+        assert DEVICE_COOKIE not in client.cookies
+        assert count(db, Resident) == 0
+        assert count(db, Device) == 0
+
+    def test_is_not_counted_as_a_wrong_code(
+        self, client: TestClient, entry: GroupEntry, factory: Factory, group: CareGroup
+    ) -> None:
+        factory.login(client, factory.admin())
+        for _ in range(6):
+            start(client, entry, "はなこ", code="zzzzzz")
+        assert factory.entry(group).failed_attempts == 0
+
+    def test_can_start_after_logging_out(
+        self, client: TestClient, entry: GroupEntry, factory: Factory
+    ) -> None:
+        factory.login(client, factory.admin())
+        assert client.post("/api/auth/logout").status_code == 204
+        assert start(client, entry, "はなこ").status_code == 201
+
+
 class TestDeviceState:
     def test_none_without_cookie(self, client: TestClient) -> None:
         response = client.get("/api/device")

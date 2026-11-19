@@ -14,7 +14,7 @@ from app import clock, errors
 from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError
-from app.models import Admin, AdminSession, Device, Membership
+from app.models import Admin, AdminSession, Device, Membership, NameRequest
 from app.security import hash_token
 
 ADMIN_COOKIE = "kikumimi_admin"
@@ -154,6 +154,48 @@ def current_device(request: Request, db: Db) -> Device:
 
 
 CurrentDevice = Annotated[Device, Depends(current_device)]
+
+
+def no_device_in_use(request: Request, db: Db) -> None:
+    """利用者として利用中の端末では、管理者の登録とログインを拒否する(FR-044、R19)。
+
+    利用中とは、利用者に結びついているか、同名の申請の確認待ちであることをいう。
+    施設の端末を利用者に渡したまま職員がログインすると、利用者が管理画面を開けてしまう
+    ためである。先に使っている利用者を優先し、終える操作(切り替えや取り下げ)は人が行う。
+    メールアドレスやパスワードを確かめる前に呼ぶ。認証情報の正誤で応答を変えないため。
+
+    Raises:
+        ApiError: 409 `device_in_use`。
+    """
+    device = find_device(request, db)
+    if device is None:
+        return
+    pending = db.scalar(
+        select(NameRequest.id)
+        .where(NameRequest.device_id == device.id, NameRequest.status == "pending")
+        .limit(1)
+    )
+    if device.resident_id is not None or pending is not None:
+        raise ApiError(409, errors.DEVICE_IN_USE)
+
+
+NoDeviceInUse = Depends(no_device_in_use)
+
+
+def no_admin_logged_in(request: Request, db: Db) -> None:
+    """管理者としてログイン中のブラウザでは、利用者の利用開始を拒否する(FR-044、R19)。
+
+    ログインしたまま利用者に渡すと、利用者が管理画面を開けてしまうためである。
+    コードを照合する前に呼び、入力ミスに数えない。
+
+    Raises:
+        ApiError: 409 `admin_logged_in`。
+    """
+    if find_admin_session(request, db) is not None:
+        raise ApiError(409, errors.ADMIN_LOGGED_IN)
+
+
+NoAdminLoggedIn = Depends(no_admin_logged_in)
 
 
 def set_device_cookie(response: Response, token: str, device: Device) -> None:

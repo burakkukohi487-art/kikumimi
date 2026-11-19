@@ -146,6 +146,56 @@ class TestRegister:
         assert db.scalar(select(Admin)) is None
 
 
+class TestNotWithAResidentDevice:
+    """利用者として利用中の端末では、管理者の登録とログインを拒否する(FR-044、R19)。"""
+
+    @pytest.fixture
+    def device_client(self, factory, new_client):
+        owner = factory.admin(email="owner@example.com")
+        group = factory.group(owner)
+        resident = factory.resident(group, "はなこ")
+        info = factory.device(group, resident)
+        return factory.use_device(new_client(), info), group, resident, info
+
+    def test_registered_device_cannot_log_in_or_register(self, device_client) -> None:
+        client, *_ = device_client
+        for response in (
+            login(client, email="owner@example.com"),
+            # 認証情報の正誤で応答を変えない
+            login(client, email="owner@example.com", password="wrong-password"),
+            register(client, email="new@example.com"),
+        ):
+            assert response.status_code == 409
+            assert response.json() == {"error": {"code": "device_in_use"}}
+        assert ADMIN_COOKIE not in client.cookies
+
+    def test_pending_device_cannot_log_in(self, factory, new_client) -> None:
+        owner = factory.admin(email="owner@example.com")
+        group = factory.group(owner)
+        resident = factory.resident(group, "はなこ")
+        info = factory.device(group)
+        factory.name_request(group, resident, info)
+        client = factory.use_device(new_client(), info)
+        assert login(client, email="owner@example.com").status_code == 409
+
+    def test_can_log_in_after_switching(self, device_client) -> None:
+        client, *_ = device_client
+        assert client.post("/api/device/switch").status_code == 200
+        assert login(client, email="owner@example.com").status_code == 200
+
+    def test_expired_device_does_not_block(
+        self, factory, new_client, frozen_clock: FrozenClock
+    ) -> None:
+        # 有効期間を過ぎた端末は未登録と同じなので、ログインを妨げない(FR-019)
+        owner = factory.admin(email="owner@example.com")
+        group = factory.group(owner)
+        resident = factory.resident(group, "はなこ")
+        info = factory.device(group, resident, expires_at=frozen_clock.advance(minutes=0))
+        client = factory.use_device(new_client(), info)
+        frozen_clock.advance(minutes=1)
+        assert login(client, email="owner@example.com").status_code == 200
+
+
 class TestLogin:
     def test_logs_in_with_correct_password(self, new_client) -> None:
         register(new_client())

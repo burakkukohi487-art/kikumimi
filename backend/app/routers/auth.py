@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import clock, errors
 from app.config import get_settings
-from app.deps import ADMIN_COOKIE, CurrentAdmin, CurrentAdminSession, Db
+from app.deps import ADMIN_COOKIE, CurrentAdmin, CurrentAdminSession, Db, NoDeviceInUse
 from app.errors import ApiError
 from app.models import Admin, AdminSession
 from app.schemas import AdminOut, LoginRequest, RegisterRequest
@@ -53,7 +53,7 @@ def _start_session(db: Session, admin: Admin, response: Response) -> None:
     )
 
 
-@router.post("/register", status_code=201)
+@router.post("/register", status_code=201, dependencies=[NoDeviceInUse])
 def register(body: RegisterRequest, db: Db, response: Response) -> AdminOut:
     """アカウントを登録し、そのままログイン状態にする。"""
     if db.scalar(select(Admin.id).where(Admin.email == body.email)) is not None:
@@ -70,7 +70,7 @@ def register(body: RegisterRequest, db: Db, response: Response) -> AdminOut:
     return _admin_out(admin)
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[NoDeviceInUse])
 def login(body: LoginRequest, db: Db, response: Response) -> AdminOut:
     """ログインする。
 

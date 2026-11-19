@@ -55,6 +55,65 @@ def pending_id(scene: Scene) -> str:
     return body[0]["id"]
 
 
+def status_of(client: TestClient, entry: GroupEntry):
+    return client.get(f"/api/entries/{entry.entry_token}/join")
+
+
+class TestStatusBeforeCode:
+    """入口を開いた時点で、コードを入力する前に自分の状態を知らせる(FR-045)。"""
+
+    def test_member_sees_already_member_with_group(self, scene: Scene) -> None:
+        response = status_of(scene.owner_client, scene.entry)
+        assert response.status_code == 200
+        assert response.json() == {
+            "status": "already_member",
+            "group_name": scene.group.name,
+            "group_id": scene.group.id,
+        }
+
+    def test_applicant_sees_pending_without_group_id(
+        self, scene: Scene, applicant: TestClient
+    ) -> None:
+        join(applicant, scene.entry)
+        # 申請中の管理者はグループ名を知っているが、承認前なので ID は返さない(SC-011)
+        assert status_of(applicant, scene.entry).json() == {
+            "status": "pending",
+            "group_name": scene.group.name,
+        }
+
+    def test_outsider_sees_nothing_about_the_group(
+        self, scene: Scene, applicant: TestClient
+    ) -> None:
+        # 入口の URL を知っただけでは、どのグループかを明かさない(FR-040)
+        response = status_of(applicant, scene.entry)
+        assert response.json() == {"status": "none"}
+        assert scene.group.name not in response.text
+
+    def test_rejected_admin_can_apply_again(
+        self, scene: Scene, applicant: TestClient
+    ) -> None:
+        join(applicant, scene.entry)
+        scene.owner_client.post(f"{scene.requests_path}/{pending_id(scene)}/reject")
+        assert status_of(applicant, scene.entry).json() == {"status": "none"}
+
+    def test_does_not_count_or_need_a_code(
+        self, scene: Scene, applicant: TestClient, db: Session
+    ) -> None:
+        for _ in range(6):
+            status_of(applicant, scene.entry)
+        db.expire_all()
+        assert db.get(GroupEntry, scene.entry.id).failed_attempts == 0
+
+    def test_resident_entry_and_unknown_entry_are_not_found(
+        self, scene: Scene, applicant: TestClient, factory: Factory
+    ) -> None:
+        resident_entry = factory.entry(scene.group, "resident")
+        for token in (resident_entry.entry_token, "no-such-entry"):
+            response = applicant.get(f"/api/entries/{token}/join")
+            assert response.status_code == 404
+            assert response.json() == {"error": {"code": "not_found"}}
+
+
 class TestApply:
     def test_creates_a_pending_request(
         self, scene: Scene, applicant: TestClient, db: Session
