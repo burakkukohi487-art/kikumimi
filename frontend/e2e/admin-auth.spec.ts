@@ -14,6 +14,18 @@ test("登録するとログイン状態になり、グループの作成を案�
   await expect(page.getByRole("link", { name: "グループを作成する" })).toBeVisible();
 });
 
+for (const path of ["/admin/login", "/admin/register"]) {
+  test(`${path} の見出しとフォームは左右中央にある`, async ({ page }) => {
+    await page.goto(path);
+    const width = page.viewportSize()!.width;
+    for (const target of [page.getByRole("heading", { level: 1 }), page.locator("form")]) {
+      const box = (await target.boundingBox())!;
+      // スクロールバーの幅などの誤差を見込む
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(12);
+    }
+  });
+}
+
 test("同じメールアドレスでは登録できない", async ({ page, context }) => {
   const { email } = await registerAdmin(context);
   await context.clearCookies();

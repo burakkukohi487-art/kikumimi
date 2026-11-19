@@ -208,6 +208,18 @@ body {
   max-width: 420px;
 }
 
+/* ログインと登録の画面。入力欄だけの短い画面なので、左に寄せず中央に置く */
+.admin-auth {
+  align-items: center;
+  text-align: center;
+}
+
+.admin-auth .admin-form {
+  width: 100%;
+  /* 見出しは中央でも、ラベルと入力欄は左から読めるようにする */
+  text-align: left;
+}
+
 .admin-form label {
   display: flex;
   flex-direction: column;
