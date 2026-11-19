@@ -34,19 +34,21 @@ def _group_name(value: str) -> str:
     return value
 
 
-def _resident_name(value: str) -> str:
+def _short_name(value: str) -> str:
     # 見た目が同じ名前を別人として登録させないよう、合成済みの形(NFC)にそろえてから比べる。
     # NFKC にはしない。半角カナと全角カナなどの同一視は要件にないためである(R10)
     value = unicodedata.normalize("NFC", value).strip()
     # len は文字数(コードポイント)を数える。DB の VARCHAR(20) の数え方と同じ
     if not 1 <= len(value) <= 20:
-        raise ValueError("ユーザー名は前後の空白を除いて1〜20文字")
+        raise ValueError("名前は前後の空白を除いて1〜20文字")
     return value
 
 
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
 GroupName = Annotated[str, AfterValidator(_group_name)]
-ResidentName = Annotated[str, AfterValidator(_resident_name)]
+ResidentName = Annotated[str, AfterValidator(_short_name)]
+# 管理者の名前も、利用者の名前と同じく扱う。重複は許すので、比べ方より見え方をそろえるため(FR-043)
+AdminName = Annotated[str, AfterValidator(_short_name)]
 
 
 class _Input(BaseModel):
@@ -60,6 +62,7 @@ class _Input(BaseModel):
 class RegisterRequest(_Input):
     """アカウント登録の入力。"""
 
+    name: AdminName
     email: Email
     password: str = Field(min_length=8, max_length=128)
 
@@ -79,6 +82,7 @@ class AdminOut(BaseModel):
     """ログイン中の管理者。"""
 
     id: str
+    name: str
     email: str
 
 
@@ -210,9 +214,13 @@ class MyJoinRequestOut(BaseModel):
 
 
 class JoinRequestOut(BaseModel):
-    """オーナーが処理する、未処理の参加申請。"""
+    """オーナーが処理する、未処理の参加申請。
+
+    名前は重複しうるので、誰の申請かはメールアドレスも合わせて見分ける。
+    """
 
     id: str
+    name: str
     email: str
     created_at: UtcDatetime
 
@@ -229,9 +237,10 @@ class NameRequestOut(BaseModel):
 
 
 class MemberOut(BaseModel):
-    """グループに所属する管理者。"""
+    """グループに所属する管理者。名前は重複しうるので、メールアドレスも返す。"""
 
     admin_id: str
+    name: str
     email: str
     role: Literal["owner", "member"]
 

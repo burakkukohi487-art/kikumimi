@@ -28,12 +28,15 @@ def list_my_join_requests(admin: CurrentAdmin, db: Db) -> list[MyJoinRequestOut]
 def list_join_requests(owner: OwnerMembership, db: Db) -> list[JoinRequestOut]:
     """未処理の参加申請を、申請順に返す。"""
     rows = db.execute(
-        select(JoinRequest, Admin.email)
+        select(JoinRequest, Admin)
         .join(Admin, Admin.id == JoinRequest.admin_id)
         .where(JoinRequest.group_id == owner.group_id, JoinRequest.status == "pending")
         .order_by(JoinRequest.created_at, JoinRequest.id)
     )
-    return [JoinRequestOut(id=r.id, email=email, created_at=r.created_at) for r, email in rows]
+    return [
+        JoinRequestOut(id=r.id, name=a.name, email=a.email, created_at=r.created_at)
+        for r, a in rows
+    ]
 
 
 @router.post("/api/groups/{group_id}/join-requests/{request_id}/approve")

@@ -17,12 +17,14 @@ type Props = {
 };
 
 /**
- * メールアドレスとパスワードの入力フォーム。
+ * メールアドレスとパスワードの入力フォーム。登録では名前(ニックネーム)も入力する。
  *
  * ログインの失敗では、どちらが誤りかを明かさない文言だけを出す(FR-005)。
  */
 export function AuthForm({ endpoint, submitLabel, next }: Props) {
   const router = useRouter();
+  const isRegister = endpoint === "/api/auth/register";
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
     setError(null);
     try {
       await api(endpoint, {
-        body: { email, password },
+        body: isRegister ? { name, email, password } : { email, password },
         // ログイン画面そのものなので、401 で移動し直さない
         redirectOnUnauthenticated: false,
       });
@@ -51,6 +53,28 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
 
   return (
     <form className="admin-form" onSubmit={onSubmit}>
+      {isRegister && (
+        <>
+          <label>
+            名前(ニックネーム)
+            <input
+              className="admin-input"
+              disabled={!hydrated}
+              type="text"
+              autoComplete="nickname"
+              required
+              maxLength={20}
+              aria-describedby="name-note"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          {/* 名前は重複を許すので、見分けにくくならないよう登録する人に確かめてもらう(FR-043) */}
+          <p id="name-note" className="admin-muted">
+            名前は、同じグループの他の管理者に表示されます。見分けやすいよう、同じグループに同じ名前の人がいないか確かめてください。
+          </p>
+        </>
+      )}
       <label>
         メールアドレス
         <input

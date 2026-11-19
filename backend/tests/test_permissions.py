@@ -96,7 +96,7 @@ CASES: list[Case] = [
         "POST",
         "/api/auth/register",
         same_for_all(201),
-        body={"email": "new-admin@example.com", "password": "password123"},
+        body={"name": "あたらしい", "email": "new-admin@example.com", "password": "password123"},
     ),
     Case(
         "POST",

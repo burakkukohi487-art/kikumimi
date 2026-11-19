@@ -16,7 +16,10 @@ export function AdminHeader({ me }: { me: Me }) {
       <AccountWatcher adminId={me.id} />
       <Link href="/admin">kikumimi 管理画面</Link>
       <div className="admin-row">
-        <span className="admin-muted">{me.email}</span>
+        {/* 名前は重複しうるので、どのアカウントかが分かるようメールアドレスも添える */}
+        <span>
+          {me.name} <span className="admin-muted">({me.email})</span>
+        </span>
         <LogoutButton />
       </div>
     </header>

@@ -12,6 +12,7 @@ test("アカウント登録から、来場者の利用開始、利用者一覧�
   // --- 管理者: アカウントを登録して、グループを作る ---
   const startedAt = Date.now();
   await page.goto("/admin/register");
+  await page.getByLabel("名前(ニックネーム)").fill("てんじ係");
   await page.getByLabel("メールアドレス").fill(uniqueEmail());
   await page.getByLabel("パスワード").fill(PASSWORD);
   await page.getByRole("button", { name: "登録する" }).click();

@@ -74,12 +74,14 @@ def list_members(member: CurrentMembership, db: Db) -> list[MemberOut]:
     取り消しは、引き続きオーナーに限る。
     """
     rows = db.execute(
-        select(Membership, Admin.email)
+        select(Membership, Admin)
         .join(Admin, Admin.id == Membership.admin_id)
         .where(Membership.group_id == member.group_id)
         .order_by(Membership.created_at, Admin.email)
     )
-    return [MemberOut(admin_id=m.admin_id, email=email, role=m.role) for m, email in rows]
+    return [
+        MemberOut(admin_id=m.admin_id, name=a.name, email=a.email, role=m.role) for m, a in rows
+    ]
 
 
 @router.put("/{group_id}/members/{admin_id}/role")
@@ -91,5 +93,5 @@ def put_member_role(
     自分の権限も取り消せるが、最後のオーナーの権限は取り消せない(FR-037)。
     """
     change_role(db, owner.group_id, owner.admin_id, admin_id, body.role)
-    email = db.scalar(select(Admin.email).where(Admin.id == admin_id))
-    return MemberOut(admin_id=admin_id, email=email, role=body.role)
+    target = db.get(Admin, admin_id)
+    return MemberOut(admin_id=admin_id, name=target.name, email=target.email, role=body.role)

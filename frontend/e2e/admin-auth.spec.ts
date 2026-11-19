@@ -6,12 +6,27 @@ import { createGroup, PASSWORD, registerAdmin, uniqueEmail } from "./helpers";
 
 test("登録するとログイン状態になり、グループの作成を案内される", async ({ page }) => {
   await page.goto("/admin/register");
+  await page.getByLabel("名前(ニックネーム)").fill("はなこ");
   await page.getByLabel("メールアドレス").fill(uniqueEmail());
   await page.getByLabel("パスワード").fill(PASSWORD);
   await page.getByRole("button", { name: "登録する" }).click();
 
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "グループを作成する" })).toBeVisible();
+  // 登録した名前がヘッダーに出る
+  await expect(page.locator("header")).toContainText("はなこ");
+});
+
+test("登録の画面では、同じ名前の人がいないか確かめるよう案内する", async ({ page }) => {
+  await page.goto("/admin/register");
+  await expect(page.getByLabel("名前(ニックネーム)")).toHaveAccessibleDescription(
+    "名前は、同じグループの他の管理者に表示されます。見分けやすいよう、同じグループに同じ名前の人がいないか確かめてください。",
+  );
+});
+
+test("ログインの画面には、名前の欄を出さない", async ({ page }) => {
+  await page.goto("/admin/login");
+  await expect(page.getByLabel("名前(ニックネーム)")).toHaveCount(0);
 });
 
 for (const path of ["/admin/login", "/admin/register"]) {
@@ -31,6 +46,7 @@ test("同じメールアドレスでは登録できない", async ({ page, conte
   await context.clearCookies();
 
   await page.goto("/admin/register");
+  await page.getByLabel("名前(ニックネーム)").fill("はなこ");
   await page.getByLabel("メールアドレス").fill(email);
   await page.getByLabel("パスワード").fill(PASSWORD);
   await page.getByRole("button", { name: "登録する" }).click();
@@ -159,6 +175,7 @@ test("別のタブでアカウントを切り替えると、元のタブも切�
   const other = await context.newPage();
   const newEmail = uniqueEmail();
   await other.goto("/admin/register");
+  await other.getByLabel("名前(ニックネーム)").fill("べつのひと");
   await other.getByLabel("メールアドレス").fill(newEmail);
   await other.getByLabel("パスワード").fill(PASSWORD);
   await other.getByRole("button", { name: "登録する" }).click();

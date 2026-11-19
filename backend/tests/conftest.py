@@ -170,10 +170,14 @@ class Factory:
         self._seq += 1
         return self._seq
 
-    def admin(self, email: str | None = None, password: str = PASSWORD) -> Admin:
+    def admin(
+        self, email: str | None = None, password: str = PASSWORD, name: str | None = None
+    ) -> Admin:
+        n = self._next()
         with TestSession() as s:
             admin = Admin(
-                email=email or f"admin{self._next()}@example.com",
+                email=email or f"admin{n}@example.com",
+                name=name or f"管理者{n}",
                 password_hash=security.hash_password(password),
             )
             s.add(admin)

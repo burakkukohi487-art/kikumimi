@@ -37,6 +37,7 @@ export default async function MembersPage({ params }: PageProps<"/admin/groups/[
         <table className="admin-table">
           <thead>
             <tr>
+              <th scope="col">名前</th>
               <th scope="col">メールアドレス</th>
               <th scope="col">役割</th>
               {isOwner && <th scope="col">操作</th>}
@@ -46,9 +47,11 @@ export default async function MembersPage({ params }: PageProps<"/admin/groups/[
             {members.map((member) => (
               <tr key={member.admin_id}>
                 <td>
-                  {member.email}
+                  {member.name}
                   {member.admin_id === me.id && <span className="admin-muted">(自分)</span>}
                 </td>
+                {/* 名前が重なっても見分けられるよう、メールアドレスも並べる(FR-043) */}
+                <td>{member.email}</td>
                 <td>{ROLE_LABEL[member.role]}</td>
                 {isOwner && (
                   <td>

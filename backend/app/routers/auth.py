@@ -27,6 +27,10 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 SESSION_TTL = timedelta(days=7)
 
 
+def _admin_out(admin: Admin) -> AdminOut:
+    return AdminOut(id=admin.id, name=admin.name, email=admin.email)
+
+
 def _start_session(db: Session, admin: Admin, response: Response) -> None:
     token = new_token()
     db.add(
@@ -54,7 +58,7 @@ def register(body: RegisterRequest, db: Db, response: Response) -> AdminOut:
     """アカウントを登録し、そのままログイン状態にする。"""
     if db.scalar(select(Admin.id).where(Admin.email == body.email)) is not None:
         raise ApiError(409, errors.EMAIL_TAKEN)
-    admin = Admin(email=body.email, password_hash=hash_password(body.password))
+    admin = Admin(name=body.name, email=body.email, password_hash=hash_password(body.password))
     db.add(admin)
     try:
         db.flush()
@@ -63,7 +67,7 @@ def register(body: RegisterRequest, db: Db, response: Response) -> AdminOut:
         db.rollback()
         raise ApiError(409, errors.EMAIL_TAKEN) from None
     _start_session(db, admin, response)
-    return AdminOut(id=admin.id, email=admin.email)
+    return _admin_out(admin)
 
 
 @router.post("/login")
@@ -79,7 +83,7 @@ def login(body: LoginRequest, db: Db, response: Response) -> AdminOut:
     if not verify_password(admin.password_hash, body.password):
         raise ApiError(401, errors.INVALID_CREDENTIALS)
     _start_session(db, admin, response)
-    return AdminOut(id=admin.id, email=admin.email)
+    return _admin_out(admin)
 
 
 @router.post("/logout", status_code=204)
@@ -99,4 +103,4 @@ def logout(session: CurrentAdminSession, db: Db, response: Response) -> None:
 @router.get("/me")
 def me(admin: CurrentAdmin) -> AdminOut:
     """ログイン中の管理者を返す。"""
-    return AdminOut(id=admin.id, email=admin.email)
+    return _admin_out(admin)

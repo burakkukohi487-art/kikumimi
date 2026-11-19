@@ -462,6 +462,10 @@ test.describe("オーナー権限", () => {
     );
     await expect(memberPage.getByRole("button", { name: /オーナー/ })).toHaveCount(0);
     await expect(memberPage.getByRole("columnheader", { name: "操作" })).toHaveCount(0);
+    // 補助関数は全員を同じ名前で登録する。名前が重なっても、メールアドレスで見分けられる
+    const ownerRow = memberPage.getByRole("row", { name: new RegExp(ownerEmail) });
+    await expect(ownerRow.getByRole("cell").nth(0)).toHaveText("しょくいん");
+    await expect(ownerRow.getByRole("cell").nth(1)).toHaveText(ownerEmail);
     await member.context.close();
   });
 

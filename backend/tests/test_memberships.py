@@ -31,8 +31,8 @@ class Scene:
 
 @pytest.fixture
 def scene(factory: Factory, new_client: Callable[[], TestClient]) -> Scene:
-    owner = factory.admin(email="owner@example.com")
-    member = factory.admin(email="member@example.com")
+    owner = factory.admin(email="owner@example.com", name="オーナー")
+    member = factory.admin(email="member@example.com", name="メンバー")
     group = factory.group(owner)
     factory.membership(group, member, "member")
     return Scene(
@@ -61,8 +61,18 @@ class TestList:
         response = scene.owner_client.get(scene.members_path)
         assert response.status_code == 200
         assert sorted(response.json(), key=lambda m: m["email"]) == [
-            {"admin_id": scene.member.id, "email": "member@example.com", "role": "member"},
-            {"admin_id": scene.owner.id, "email": "owner@example.com", "role": "owner"},
+            {
+                "admin_id": scene.member.id,
+                "name": "メンバー",
+                "email": "member@example.com",
+                "role": "member",
+            },
+            {
+                "admin_id": scene.owner.id,
+                "name": "オーナー",
+                "email": "owner@example.com",
+                "role": "owner",
+            },
         ]
 
     def test_member_can_list_members_but_not_change_roles(self, scene: Scene) -> None:
@@ -85,6 +95,7 @@ class TestGrantAndRevoke:
         assert response.status_code == 200
         assert response.json() == {
             "admin_id": scene.member.id,
+            "name": "メンバー",
             "email": "member@example.com",
             "role": "owner",
         }

@@ -68,6 +68,9 @@ class Admin(Base):
 
     id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=new_id)
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    # 同じグループの管理者に見せる名前(ニックネーム)。同じ名前の人がいても登録できる
+    # ようにし、見分けはメールアドレスで行う(FR-043)
+    name: Mapped[str] = mapped_column(String(20))
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 

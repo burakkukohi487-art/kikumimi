@@ -54,12 +54,13 @@ export type Entries = {
 export async function registerAdmin(
   context: BrowserContext,
   email = uniqueEmail(),
-): Promise<{ email: string; password: string }> {
+  name = "しょくいん",
+): Promise<{ email: string; password: string; name: string }> {
   const response = await context.request.post("/api/auth/register", {
-    data: { email, password: PASSWORD },
+    data: { name, email, password: PASSWORD },
   });
   expect(response.status(), await response.text()).toBe(201);
-  return { email, password: PASSWORD };
+  return { email, password: PASSWORD, name };
 }
 
 /** ログイン中の管理者でグループを作る。 */

@@ -12,8 +12,15 @@ from app.models import Admin, AdminSession
 from tests.conftest import PASSWORD, FrozenClock
 
 
-def register(client: TestClient, email: str = "taro@example.com", password: str = PASSWORD):
-    return client.post("/api/auth/register", json={"email": email, "password": password})
+def register(
+    client: TestClient,
+    email: str = "taro@example.com",
+    password: str = PASSWORD,
+    name: str = "たろう",
+):
+    return client.post(
+        "/api/auth/register", json={"name": name, "email": email, "password": password}
+    )
 
 
 def login(client: TestClient, email: str = "taro@example.com", password: str = PASSWORD):
@@ -30,10 +37,36 @@ class TestRegister:
         response = register(client)
         assert response.status_code == 201
         assert response.json()["email"] == "taro@example.com"
+        assert response.json()["name"] == "たろう"
 
         me = client.get("/api/auth/me")
         assert me.status_code == 200
         assert me.json() == response.json()
+
+    def test_name_is_normalized_and_trimmed(self, client: TestClient, db: Session) -> None:
+        # 「か」+ 濁点の結合文字は、合成済みの「が」にそろえる。全角の空白も取り除く
+        response = register(client, name="　がくさん ")
+        assert response.status_code == 201
+        assert response.json()["name"] == "がくさん"
+        assert db.scalar(select(Admin.name)) == "がくさん"
+
+    @pytest.mark.parametrize(
+        ("name", "status"),
+        [("", 422), ("　 ", 422), ("あ" * 20, 201), ("あ" * 21, 422)],
+    )
+    def test_name_length(self, client: TestClient, name: str, status: int) -> None:
+        assert register(client, name=name).status_code == status
+
+    def test_name_is_required(self, client: TestClient) -> None:
+        response = client.post(
+            "/api/auth/register", json={"email": "taro@example.com", "password": PASSWORD}
+        )
+        assert response.status_code == 422
+
+    def test_same_name_with_different_email_is_allowed(self, new_client) -> None:
+        # 名前は重複を許し、見分けはメールアドレスで行う(FR-043)
+        assert register(new_client(), email="taro1@example.com").status_code == 201
+        assert register(new_client(), email="taro2@example.com").status_code == 201
 
     def test_cookie_is_httponly_lax_and_lasts_seven_days(self, client: TestClient) -> None:
         header = set_cookie_header(register(client)).lower()
@@ -120,6 +153,7 @@ class TestLogin:
         response = login(client, email="TARO@example.com")
         assert response.status_code == 200
         assert response.json()["email"] == "taro@example.com"
+        assert response.json()["name"] == "たろう"
         assert client.get("/api/auth/me").status_code == 200
 
     def test_wrong_password_and_unknown_email_look_the_same(self, new_client) -> None:

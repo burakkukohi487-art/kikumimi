@@ -249,8 +249,10 @@ class TestDecide:
 
         body = scene.owner_client.get(scene.requests_path).json()
         assert len(body) == 1
-        assert set(body[0]) == {"id", "email", "created_at"}
+        # 名前は重複しうるので、誰の申請かを見分けられるようメールアドレスも返す(FR-043)
+        assert set(body[0]) == {"id", "name", "email", "created_at"}
         assert body[0]["email"] == "applicant@example.com"
+        assert body[0]["name"]
 
     def test_approve_makes_the_applicant_a_member(
         self, scene: Scene, applicant: TestClient, factory: Factory, db: Session

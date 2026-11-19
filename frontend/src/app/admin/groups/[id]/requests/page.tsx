@@ -84,6 +84,7 @@ export default async function RequestsPage({
           <table className="admin-table">
             <thead>
               <tr>
+                <th scope="col">名前</th>
                 <th scope="col">メールアドレス</th>
                 <th scope="col">申請日時</th>
                 <th scope="col">操作</th>
@@ -92,6 +93,8 @@ export default async function RequestsPage({
             <tbody>
               {joinRequests.map((request) => (
                 <tr key={request.id}>
+                  <td>{request.name}</td>
+                  {/* 名前は重複しうるので、誰の申請かはメールアドレスで見分ける(FR-043) */}
                   <td>{request.email}</td>
                   <td>{dateTimeFormat.format(new Date(request.created_at))}</td>
                   <td>

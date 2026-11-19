@@ -1,6 +1,6 @@
 /** API の応答の型。contracts/api.md と一致させる。 */
 
-export type Me = { id: string; email: string };
+export type Me = { id: string; name: string; email: string };
 
 export type Role = "owner" | "member";
 
@@ -37,9 +37,10 @@ export type Notifications = {
   disabled_entries: ("resident" | "admin")[];
 };
 
-export type Member = { admin_id: string; email: string; role: Role };
+/** 管理者の名前は重複しうるので、見分けるためにメールアドレスも持つ(FR-043)。 */
+export type Member = { admin_id: string; name: string; email: string; role: Role };
 
-export type JoinRequestForOwner = { id: string; email: string; created_at: string };
+export type JoinRequestForOwner = { id: string; name: string; email: string; created_at: string };
 
 export type MyJoinRequest = {
   id: string;
