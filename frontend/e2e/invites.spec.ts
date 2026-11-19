@@ -387,9 +387,7 @@ test.describe("オーナー権限", () => {
 
     // オーナーが1名の間は、自分の権限を取り消せない
     await ownerRow.getByRole("button", { name: "オーナー権限を取り消す" }).click();
-    await expect(ownerRow.getByRole("alert")).toHaveText(
-      "グループには1名以上のオーナーが必要なため、最後のオーナーの権限は取り消せません",
-    );
+    await expect(ownerRow.getByRole("alert")).toHaveText("グループには1名以上のオーナーが必要です");
     await expect(ownerRow.getByRole("cell", { name: "オーナー", exact: true })).toBeVisible();
 
     // 付与すると、相手はオーナーの画面を使えるようになる

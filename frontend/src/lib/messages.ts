@@ -27,7 +27,7 @@ export const adminMessages: Record<string, string> = {
   invalid_code: "コードが違います",
   code_unavailable: "このコードは使えません。オーナーに新しいコードを発行してもらってください",
   already_decided: "この申請はすでに処理されています",
-  last_owner: "グループには1名以上のオーナーが必要なため、最後のオーナーの権限は取り消せません",
+  last_owner: "グループには1名以上のオーナーが必要です",
   unknown_error: "うまくいきませんでした。もう一度お試しください",
   // ログイン画面へ移した理由と、別のタブでの切り替え(lib/auth-path.ts の LoginReason)
   session_expired: "ログインの有効期限が切れたか、別の画面でログアウトされました。もう一度ログインしてください",
