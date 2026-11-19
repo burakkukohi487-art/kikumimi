@@ -166,7 +166,8 @@ CASES: list[Case] = [
         params={**GROUP, "request_id": "join_request_id"},
     ),
     # --- US4: メンバーと権限、通知 ---
-    Case("GET", "/api/groups/{group_id}/members", owners(200), params=GROUP),
+    # 一覧はメンバーも見られる。付与と取り消しはオーナーに限る(FR-041)
+    Case("GET", "/api/groups/{group_id}/members", members(200), params=GROUP),
     Case(
         "PUT",
         "/api/groups/{group_id}/members/{admin_id}/role",

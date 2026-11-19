@@ -128,8 +128,8 @@ test.describe("招待コードの画面", () => {
     const body = await memberPage.locator("body").innerText();
     expect(body).not.toContain(invite.code);
     expect(body).not.toContain(tokenOf(invite.url));
-    // メンバーの画面には、メンバーの管理へのリンクも出さない
-    await expect(memberPage.getByRole("link", { name: "メンバー" })).toHaveCount(0);
+    // メンバーの一覧はメンバーも見られるので、リンクは出す(付与と取り消しは一覧の画面で隠す)
+    await expect(memberPage.getByRole("link", { name: "メンバー", exact: true })).toBeVisible();
 
     // メンバーも、利用者用のコードは再発行できる
     const before = (await getEntries(member.context, group.id)).resident.code;
@@ -399,13 +399,35 @@ test.describe("オーナー権限", () => {
     await memberPage.goto(`/admin/groups/${group.id}/members`);
     await expect(memberPage.getByRole("row", { name: new RegExp(ownerEmail) })).toBeVisible();
 
-    // 取り消すと、相手はメンバーの画面に戻る
+    // 取り消すと、相手は一覧を見られるが、付与と取り消しはできなくなる
     await memberRow.getByRole("button", { name: "オーナー権限を取り消す" }).click();
     await expect(memberRow.getByRole("cell", { name: "メンバー", exact: true })).toBeVisible();
     await memberPage.reload();
-    await expect(memberPage.getByText("この操作はオーナーのみ行えます")).toBeVisible();
-    // メンバーには、ほかの管理者のメールアドレスを見せない
-    await expect(memberPage.getByText(ownerEmail)).toHaveCount(0);
+    await expect(memberPage.getByRole("row", { name: new RegExp(ownerEmail) })).toBeVisible();
+    await expect(memberPage.getByRole("button", { name: /オーナー/ })).toHaveCount(0);
+    await member.context.close();
+  });
+
+  test("メンバーも一覧を見られるが、付与と取り消しのボタンはない", async ({
+    context,
+    browser,
+  }) => {
+    const { email: ownerEmail } = await registerAdmin(context);
+    const group = await createGroup(context);
+    const member = await addMember(browser, context, group.id);
+
+    // メンバーの画面には、メニューから行ける
+    const memberPage = await member.context.newPage();
+    await memberPage.goto(`/admin/groups/${group.id}`);
+    await memberPage.getByRole("link", { name: "メンバー", exact: true }).click();
+
+    await expect(memberPage).toHaveURL(new RegExp(`/admin/groups/${group.id}/members$`));
+    await expect(memberPage.getByRole("row", { name: new RegExp(ownerEmail) })).toBeVisible();
+    await expect(memberPage.getByRole("row", { name: new RegExp(member.email) })).toContainText(
+      "(自分)",
+    );
+    await expect(memberPage.getByRole("button", { name: /オーナー/ })).toHaveCount(0);
+    await expect(memberPage.getByRole("columnheader", { name: "操作" })).toHaveCount(0);
     await member.context.close();
   });
 
@@ -430,9 +452,9 @@ test.describe("オーナー権限", () => {
       .getByRole("button", { name: "オーナー権限を取り消す" })
       .click();
 
-    // 取り消した後は、メンバーとして所属が続き、オーナーの画面は使えない
-    await expect(page.getByText("この操作はオーナーのみ行えます")).toBeVisible();
-    await expect(page.getByRole("link", { name: "メンバー" })).toHaveCount(0);
+    // 取り消した後は、メンバーとして所属が続き、一覧は見えるが操作のボタンは消える
+    await expect(page.getByRole("row", { name: /\(自分\)/ })).toContainText("メンバー");
+    await expect(page.getByRole("button", { name: /オーナー/ })).toHaveCount(0);
     await page.goto(`/admin/groups/${group.id}`);
     await expect(page.getByRole("heading", { name: "利用者" })).toBeVisible();
   });

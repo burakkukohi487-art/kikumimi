@@ -66,12 +66,17 @@ def get_notifications(member: CurrentMembership, db: Db) -> NotificationsOut:
 
 
 @router.get("/{group_id}/members")
-def list_members(owner: OwnerMembership, db: Db) -> list[MemberOut]:
-    """グループに所属する管理者を、所属した順に返す。"""
+def list_members(member: CurrentMembership, db: Db) -> list[MemberOut]:
+    """グループに所属する管理者を、所属した順に返す。
+
+    メンバーも見られる。誰と一緒に見守っているかを知ることは日々の業務に要り、
+    見るだけでは管理者の登録や変更にあたらないためである(FR-041)。権限の付与と
+    取り消しは、引き続きオーナーに限る。
+    """
     rows = db.execute(
         select(Membership, Admin.email)
         .join(Admin, Admin.id == Membership.admin_id)
-        .where(Membership.group_id == owner.group_id)
+        .where(Membership.group_id == member.group_id)
         .order_by(Membership.created_at, Admin.email)
     )
     return [MemberOut(admin_id=m.admin_id, email=email, role=m.role) for m, email in rows]

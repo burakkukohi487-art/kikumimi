@@ -51,7 +51,7 @@
 
 | メソッドとパス | 権限 | 本文 | 成功 | 主なエラー |
 |---|---|---|---|---|
-| GET `/api/groups/{id}/members` | オーナー | なし | 200 `[{admin_id, name, email, role}]` | |
+| GET `/api/groups/{id}/members` | 所属 | なし | 200 `[{admin_id, name, email, role}]` | |
 | PUT `/api/groups/{id}/members/{adminId}/role` | オーナー | `role` | 200 | 409 `last_owner` |
 
 役割の変更は、グループの行をロックしてから、操作者がまだオーナーかを確かめ直す。ロックを待つ間に別のオーナーが操作者の権限を取り消していた場合は、403 `owner_required` を返す。

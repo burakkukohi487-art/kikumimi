@@ -65,8 +65,16 @@ class TestList:
             {"admin_id": scene.owner.id, "email": "owner@example.com", "role": "owner"},
         ]
 
-    def test_member_cannot_list_members(self, scene: Scene) -> None:
+    def test_member_can_list_members_but_not_change_roles(self, scene: Scene) -> None:
+        # 一覧を見るのは管理者の登録や変更にあたらないので、メンバーにも許す(FR-041)
         response = scene.member_client.get(scene.members_path)
+        assert response.status_code == 200
+        assert {m["email"] for m in response.json()} == {
+            "member@example.com",
+            "owner@example.com",
+        }
+
+        response = set_role(scene.member_client, scene, scene.member, "owner")
         assert response.status_code == 403
         assert response.json() == {"error": {"code": "owner_required"}}
 
@@ -82,13 +90,13 @@ class TestGrantAndRevoke:
         }
         assert role_of(db, scene.group, scene.member) == "owner"
         # 付与された管理者は、すぐにオーナーの操作ができる
-        assert scene.member_client.get(scene.members_path).status_code == 200
+        assert set_role(scene.member_client, scene, scene.owner, "owner").status_code == 200
 
     def test_revoke_another_owner(self, scene: Scene, db: Session) -> None:
         set_role(scene.owner_client, scene, scene.member, "owner")
         assert set_role(scene.owner_client, scene, scene.member, "member").status_code == 200
         assert role_of(db, scene.group, scene.member) == "member"
-        assert scene.member_client.get(scene.members_path).status_code == 403
+        assert set_role(scene.member_client, scene, scene.owner, "owner").status_code == 403
 
     def test_owner_can_revoke_own_role_when_another_owner_remains(
         self, scene: Scene, db: Session
@@ -98,7 +106,7 @@ class TestGrantAndRevoke:
         assert role_of(db, scene.group, scene.owner) == "member"
         # 取り消した後も、メンバーとして所属は続く
         assert scene.owner_client.get(f"/api/groups/{scene.group.id}").json()["role"] == "member"
-        assert scene.owner_client.get(scene.members_path).status_code == 403
+        assert set_role(scene.owner_client, scene, scene.member, "owner").status_code == 403
 
     def test_last_owner_cannot_revoke_own_role(self, scene: Scene, db: Session) -> None:
         response = set_role(scene.owner_client, scene, scene.owner, "member")
