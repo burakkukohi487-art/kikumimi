@@ -5,6 +5,8 @@
  * 転送される(R1)。同一オリジンなので Cookie はそのまま送られる。
  */
 
+import { loginPath } from "./auth-path";
+
 /** API が返したエラー。`code` は contracts/api.md のエラーコード。 */
 export class ApiError extends Error {
   constructor(
@@ -62,9 +64,9 @@ export async function api<T = unknown>(path: string, options: Options = {}): Pro
     ) {
       const next = window.location.pathname + window.location.search;
       // この関数はコンポーネントの外から呼ばれるので useRouter を使えない。
-      // 画面の状態もログインの切れた古いものなので、読み込み直してよい
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign(`/admin/login?next=${encodeURIComponent(next)}`);
+      // 画面の状態もログインの切れた古いものなので、読み込み直してよい。
+      // 何もしていないのに画面が変わったと思わせないよう、理由も伝える
+      window.location.assign(loginPath(next, "session_expired"));
     }
     throw error;
   }

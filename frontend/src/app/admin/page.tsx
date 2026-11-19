@@ -2,12 +2,19 @@ import Link from "next/link";
 
 import { AdminHeader } from "@/components/AdminHeader";
 import { adminGet, requireAdmin } from "@/lib/auth";
+import { adminMessage } from "@/lib/messages";
 import type { Group, MyJoinRequest } from "@/lib/types";
 
 const ROLE_LABEL = { owner: "オーナー", member: "メンバー" } as const;
 
-/** 管理画面のトップ。所属するグループの一覧と、自分の参加申請の状態を表示する。 */
-export default async function AdminHome() {
+/**
+ * 管理画面のトップ。所属するグループの一覧と、自分の参加申請の状態を表示する。
+ *
+ * 別のタブでアカウントが切り替わったときは、`AccountWatcher` が `?notice=account_switched`
+ * を付けてここへ移すので、何が起きたかを案内する。
+ */
+export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
+  const { notice } = await searchParams;
   const me = await requireAdmin("/admin");
   const [groups, joinRequests] = await Promise.all([
     adminGet<Group[]>("/api/groups", "/admin"),
@@ -18,7 +25,12 @@ export default async function AdminHome() {
 
   return (
     <main className="admin">
-      <AdminHeader email={me.email} />
+      <AdminHeader me={me} />
+      {notice === "account_switched" && (
+        <p className="admin-notice" role="status">
+          {adminMessage("account_switched")}({me.email})。
+        </p>
+      )}
       <h1>グループ</h1>
 
       {groups.length === 0 ? (

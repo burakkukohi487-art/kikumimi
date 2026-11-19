@@ -34,7 +34,7 @@ export default async function RequestsPage({
 
   return (
     <main className="admin">
-      <AdminHeader email={me.email} />
+      <AdminHeader me={me} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />
 

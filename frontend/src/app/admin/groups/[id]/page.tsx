@@ -35,7 +35,7 @@ export default async function GroupPage({ params }: PageProps<"/admin/groups/[id
 
   return (
     <main className="admin">
-      <AdminHeader email={me.email} />
+      <AdminHeader me={me} />
       <GroupSwitcher groups={groups} currentId={group.id} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />

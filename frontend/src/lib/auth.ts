@@ -2,10 +2,17 @@
  * 管理者のログインに関わる振り分け。
  */
 
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
+import { loginPath } from "./auth-path";
 import { isStatus, serverGet } from "./server-api";
 import type { Me } from "./types";
+
+export { loginPath } from "./auth-path";
+
+// backend/app/deps.py の ADMIN_COOKIE と同じ名前
+const ADMIN_COOKIE = "kikumimi_admin";
 
 const DEFAULT_NEXT = "/admin";
 
@@ -40,9 +47,15 @@ export function safeNext(next: string | null | undefined): string {
   }
 }
 
-/** ログイン画面の URL を作る。ログイン後に `path` へ戻す。 */
-export function loginPath(path: string): string {
-  return `/admin/login?next=${encodeURIComponent(path)}`;
+/**
+ * 未ログインの画面をログイン画面へ移す。
+ *
+ * ログインの Cookie が残っているのに 401 なら、ログインが切れたか別の画面でログアウト
+ * された。そのときだけ理由を出す。初めて開いた人に「切れました」と出さないためである。
+ */
+async function redirectToLogin(path: string): Promise<never> {
+  const hadSession = (await cookies()).has(ADMIN_COOKIE);
+  redirect(loginPath(path, hadSession ? "session_expired" : undefined));
 }
 
 /**
@@ -58,7 +71,7 @@ export async function requireAdmin(path: string): Promise<Me> {
     return await serverGet<Me>("/api/auth/me");
   } catch (error) {
     if (isStatus(error, 401)) {
-      redirect(loginPath(path));
+      await redirectToLogin(path);
     }
     throw error;
   }
@@ -80,7 +93,7 @@ export async function adminGet<T>(apiPath: string, pagePath: string): Promise<T>
       notFound();
     }
     if (isStatus(error, 401)) {
-      redirect(loginPath(pagePath));
+      await redirectToLogin(pagePath);
     }
     throw error;
   }

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { notifyAccountChanged } from "@/lib/account-channel";
 import { api, ApiError } from "@/lib/api";
 import { useHydrated } from "@/lib/hydration";
 import { adminMessage } from "@/lib/messages";
@@ -38,6 +39,8 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
         // ログイン画面そのものなので、401 で移動し直さない
         redirectOnUnauthenticated: false,
       });
+      // 別のアカウントの画面を開いたままのタブがあれば、切り替わったことを知らせる
+      notifyAccountChanged();
       router.replace(next);
       router.refresh();
     } catch (e) {

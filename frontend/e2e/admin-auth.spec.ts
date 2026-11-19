@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { PASSWORD, registerAdmin, uniqueEmail } from "./helpers";
+import { createGroup, PASSWORD, registerAdmin, uniqueEmail } from "./helpers";
 
 /** 管理者の登録、ログイン、ログアウトと、ログイン画面への移動(US1)。 */
 
@@ -91,11 +91,73 @@ test("操作中にログインが切れたら、ログイン後に元の画面�
   await page.getByLabel("グループ名").fill("ひだまり");
   await page.getByRole("button", { name: "作成する" }).click();
 
-  await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin%2Fgroups%2Fnew$/);
+  await expect(page).toHaveURL(
+    /\/admin\/login\?next=%2Fadmin%2Fgroups%2Fnew&reason=session_expired$/,
+  );
+  // 何もしていないのにログイン画面になった理由を伝える
+  await expect(page.getByRole("status")).toHaveText(
+    "ログインの有効期限が切れたか、別の画面でログアウトされました。もう一度ログインしてください",
+  );
   await page.getByLabel("メールアドレス").fill(email);
   await page.getByLabel("パスワード").fill(PASSWORD);
   await page.getByRole("button", { name: "ログイン" }).click();
   await expect(page).toHaveURL(/\/admin\/groups\/new$/);
+});
+
+test("初めてログイン画面へ移ったときは、理由を出さない", async ({ page }) => {
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin\/login\?next=%2Fadmin$/);
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test("決まった理由のほかは、ログイン画面に出さない", async ({ page }) => {
+  await page.goto("/admin/login?reason=%3Cb%3Ehello%3C%2Fb%3E");
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test("別のタブでログアウトすると、操作しなくてもログイン画面へ移る", async ({ context }) => {
+  await registerAdmin(context);
+  const group = await createGroup(context);
+  const watching = await context.newPage();
+  await watching.goto(`/admin/groups/${group.id}`);
+  await expect(watching.getByRole("heading", { name: group.name })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto("/admin");
+  await other.getByRole("button", { name: "ログアウト" }).click();
+  await expect(other).toHaveURL(/\/admin\/login$/);
+
+  await expect(watching).toHaveURL(/\/admin\/login\?.*reason=logged_out/);
+  await expect(watching.getByRole("status")).toHaveText(
+    "別のタブでログアウトされました。もう一度ログインしてください",
+  );
+  // 前のアカウントのグループの情報は残さない
+  await expect(watching.getByText(group.name)).toHaveCount(0);
+});
+
+test("別のタブでアカウントを切り替えると、元のタブも切り替わり、通知が出る", async ({
+  context,
+}) => {
+  await registerAdmin(context);
+  const group = await createGroup(context);
+  const watching = await context.newPage();
+  await watching.goto(`/admin/groups/${group.id}`);
+  await expect(watching.getByRole("heading", { name: group.name })).toBeVisible();
+
+  const other = await context.newPage();
+  const newEmail = uniqueEmail();
+  await other.goto("/admin/register");
+  await other.getByLabel("メールアドレス").fill(newEmail);
+  await other.getByLabel("パスワード").fill(PASSWORD);
+  await other.getByRole("button", { name: "登録する" }).click();
+  await expect(other).toHaveURL(/\/admin$/);
+
+  await expect(watching).toHaveURL(/\/admin\?notice=account_switched$/);
+  await expect(watching.getByRole("status")).toContainText(
+    "別のタブでアカウントが切り替わったため、表示を切り替えました",
+  );
+  await expect(watching.locator("header")).toContainText(newEmail);
+  await expect(watching.getByText(group.name)).toHaveCount(0);
 });
 
 test("ログアウトして再ログインすると、同じグループが表示される", async ({ page, context }) => {

@@ -29,6 +29,10 @@ export const adminMessages: Record<string, string> = {
   already_decided: "この申請はすでに処理されています",
   last_owner: "グループには1名以上のオーナーが必要なため、最後のオーナーの権限は取り消せません",
   unknown_error: "うまくいきませんでした。もう一度お試しください",
+  // ログイン画面へ移した理由と、別のタブでの切り替え(lib/auth-path.ts の LoginReason)
+  session_expired: "ログインの有効期限が切れたか、別の画面でログアウトされました。もう一度ログインしてください",
+  logged_out: "別のタブでログアウトされました。もう一度ログインしてください",
+  account_switched: "別のタブでアカウントが切り替わったため、表示を切り替えました",
 };
 
 /** 利用者向けのエラーの文言を返す。知らないコードは汎用の文言にする。 */

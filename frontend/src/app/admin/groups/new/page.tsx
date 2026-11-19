@@ -7,7 +7,7 @@ export default async function NewGroupPage() {
   const me = await requireAdmin("/admin/groups/new");
   return (
     <main className="admin">
-      <AdminHeader email={me.email} />
+      <AdminHeader me={me} />
       <h1>グループを作成する</h1>
       <p className="admin-muted">作成したあなたが、このグループのオーナーになります。</p>
       <CreateGroupForm />
