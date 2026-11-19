@@ -10,6 +10,7 @@
 |---|---|---|
 | id | CHAR(36) | PK |
 | email | VARCHAR(254) | UNIQUE。小文字に正規化し、形式を検証する(FR-002) |
+| name | VARCHAR(20) | 名前(ニックネーム)。UNIQUE にしない。NFC に正規化し、前後の空白(全角を含む)を除いて1〜20文字(FR-043) |
 | password_hash | VARCHAR(255) | Argon2id(FR-004)。元のパスワードは8〜128文字(FR-003) |
 | created_at | DATETIME | |
 

@@ -20,10 +20,10 @@
 
 | メソッドとパス | 権限 | 本文 | 成功 | 主なエラー |
 |---|---|---|---|---|
-| POST `/api/auth/register` | 公開 | `email`, `password` | 201、Cookie 発行 | 409 `email_taken`、422 `validation_error` |
+| POST `/api/auth/register` | 公開 | `name`, `email`, `password` | 201、Cookie 発行 | 409 `email_taken`、422 `validation_error` |
 | POST `/api/auth/login` | 公開 | `email`, `password` | 200、Cookie 発行 | 401 `invalid_credentials` |
 | POST `/api/auth/logout` | ログイン | なし | 204、Cookie 削除 | |
-| GET `/api/auth/me` | ログイン | なし | 200 `{id, email}` | |
+| GET `/api/auth/me` | ログイン | なし | 200 `{id, name, email}` | |
 
 ## グループ
 
@@ -51,7 +51,7 @@
 
 | メソッドとパス | 権限 | 本文 | 成功 | 主なエラー |
 |---|---|---|---|---|
-| GET `/api/groups/{id}/members` | オーナー | なし | 200 `[{admin_id, email, role}]` | |
+| GET `/api/groups/{id}/members` | オーナー | なし | 200 `[{admin_id, name, email, role}]` | |
 | PUT `/api/groups/{id}/members/{adminId}/role` | オーナー | `role` | 200 | 409 `last_owner` |
 
 役割の変更は、グループの行をロックしてから、操作者がまだオーナーかを確かめ直す。ロックを待つ間に別のオーナーが操作者の権限を取り消していた場合は、403 `owner_required` を返す。
@@ -126,7 +126,7 @@
 | メソッドとパス | 権限 | 成功 | 主なエラー |
 |---|---|---|---|
 | GET `/api/me/join-requests` | ログイン | 200 `[{id, group_name, status, created_at}]`(グループごとに最新の1件) | |
-| GET `/api/groups/{id}/join-requests` | オーナー | 200 `[{id, email, created_at}]`(未処理のみ) | |
+| GET `/api/groups/{id}/join-requests` | オーナー | 200 `[{id, name, email, created_at}]`(未処理のみ) | |
 | POST `/api/groups/{id}/join-requests/{requestId}/approve` | オーナー | 200 | 409 `already_decided` |
 | POST `/api/groups/{id}/join-requests/{requestId}/reject` | オーナー | 200 | 409 `already_decided` |
 

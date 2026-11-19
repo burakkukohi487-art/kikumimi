@@ -44,7 +44,7 @@ npx playwright test e2e/demo.spec.ts --repeat-each=5
 
 ### 1. 管理者とグループ(US1)
 
-1. `/admin/register` で登録し、グループを作成する。
+1. `/admin/register` で名前、メールアドレス、パスワードを入力して登録し、グループを作成する。
 2. ログアウトして、`/admin/groups/...` を直接開く。
 3. 再度ログインする。
 
