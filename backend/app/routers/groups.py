@@ -14,7 +14,7 @@ from app.schemas import (
     RoleUpdate,
 )
 from app.services.memberships import change_role, create_group, remove_member
-from app.services.requests import notifications
+from app.services.requests import notifications, remove_resident
 
 router = APIRouter(prefix="/api/groups", tags=["groups"])
 
@@ -57,6 +57,15 @@ def list_residents(member: CurrentMembership, db: Db) -> list[ResidentOut]:
         .order_by(Resident.created_at, Resident.id)
     )
     return [ResidentOut(id=r.id, name=r.name, created_at=r.created_at) for r in rows]
+
+
+@router.delete("/{group_id}/residents/{resident_id}", status_code=204)
+def delete_resident(resident_id: str, member: CurrentMembership, db: Db) -> None:
+    """利用者の登録を解除する(FR-047)。
+
+    利用者の登録や変更は日々の業務なので、メンバーも行える(FR-041)。
+    """
+    remove_resident(db, member.group_id, resident_id)
 
 
 @router.get("/{group_id}/notifications")

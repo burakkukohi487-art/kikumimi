@@ -1,6 +1,6 @@
 """端末の状態と、同名の申請・参加申請。"""
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app import clock, errors
@@ -249,6 +249,44 @@ def decide_name_request(
             .where(Device.id == request.device_id)
             .values(resident_id=request.resident_id)
         )
+    db.commit()
+
+
+def remove_resident(db: Session, group_id: str, resident_id: str) -> None:
+    """利用者の登録を解除する(FR-047)。
+
+    利用者の記録と、その利用者への同名の申請を削除し、結びついていた端末を未登録に戻す。
+    端末の記録は残すので、端末は次に開いたときに同じ入口の入力画面になる。
+
+    先に利用者用の入口の行をロックする。入口からの入力(start_resident)と同じ順でロックし、
+    同じ名前の入力と同時に起きても、消した利用者への申請が作られないようにするためである。
+    次に利用者の行をロックし、同名の申請の承認(decide_name_request)と直列にする。
+
+    Args:
+        db: DB の Session。
+        group_id: パスのグループの ID。利用者は必ずこのグループの中で探す。
+        resident_id: 利用者の ID。
+
+    Raises:
+        ApiError: 404 `not_found`(このグループの利用者ではない)。
+    """
+    db.execute(
+        select(GroupEntry.id)
+        .where(GroupEntry.group_id == group_id, GroupEntry.kind == "resident")
+        .with_for_update()
+    )
+    found = db.scalar(
+        select(Resident.id)
+        .where(Resident.id == resident_id, Resident.group_id == group_id)
+        .with_for_update()
+    )
+    if found is None:
+        # 他のグループの利用者の ID は、存在しない ID と同じ応答にする(FR-031)
+        db.rollback()
+        raise ApiError(404, errors.NOT_FOUND)
+    db.execute(delete(NameRequest).where(NameRequest.resident_id == resident_id))
+    db.execute(update(Device).where(Device.resident_id == resident_id).values(resident_id=None))
+    db.execute(delete(Resident).where(Resident.id == resident_id))
     db.commit()
 
 

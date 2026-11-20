@@ -57,6 +57,43 @@ test("所属するグループの利用者の名前と登録日が見える", as
   await expect(page.getByText("まだ利用者がいません")).toHaveCount(0);
 });
 
+test("利用者の登録を解除すると、一覧から消え、端末は入力画面に戻る", async ({
+  page,
+  context,
+  browser,
+}) => {
+  await registerAdmin(context);
+  const group = await createGroup(context, "ひだまり");
+  const entries = await getEntries(context, group.id);
+  const resident = uniqueName();
+  const device = await newContext(browser);
+  expect(await startResident(device, entries.resident.url, resident, entries.resident.code!)).toBe(
+    201,
+  );
+
+  await page.goto(`/admin/groups/${group.id}`);
+  const row = page.getByRole("row", { name: new RegExp(resident) });
+  // 確認で取り消すと、何も変わらない
+  page.once("dialog", (dialog) => void dialog.dismiss());
+  await row.getByRole("button", { name: `${resident}さんの登録を解除する` }).click();
+  await expect(row).toBeVisible();
+
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toContain("元に戻せません");
+    void dialog.accept();
+  });
+  await row.getByRole("button", { name: `${resident}さんの登録を解除する` }).click();
+  await expect(page.getByRole("row", { name: new RegExp(resident) })).toHaveCount(0);
+  await expect(page.getByText("まだ利用者がいません")).toBeVisible();
+
+  // 解除した利用者の端末は、開き直すと同じ入口の入力画面になる
+  const devicePage = await device.newPage();
+  await devicePage.goto("/");
+  await expect(devicePage).toHaveURL(/\/e\//);
+  await expect(devicePage.getByLabel("おなまえ")).toBeVisible();
+  await device.close();
+});
+
 test("グループを切り替えると、選んだグループの利用者だけが見える", async ({
   page,
   context,

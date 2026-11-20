@@ -4,6 +4,7 @@ import { AdminHeader } from "@/components/AdminHeader";
 import { GroupNav } from "@/components/GroupNav";
 import { GroupSwitcher } from "@/components/GroupSwitcher";
 import { NotificationBanner } from "@/components/NotificationBanner";
+import { RemoveResidentButton } from "@/components/RemoveResidentButton";
 import { adminGet, requireAdmin } from "@/lib/auth";
 import type { Group, Notifications, ResidentSummary } from "@/lib/types";
 
@@ -61,6 +62,7 @@ export default async function GroupPage({ params }: PageProps<"/admin/groups/[id
               <tr>
                 <th scope="col">ユーザー名</th>
                 <th scope="col">登録日</th>
+                <th scope="col">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -68,6 +70,14 @@ export default async function GroupPage({ params }: PageProps<"/admin/groups/[id
                 <tr key={resident.id}>
                   <td>{resident.name}</td>
                   <td>{dateFormat.format(new Date(resident.created_at))}</td>
+                  <td>
+                    {/* 利用者の登録や変更は、メンバーも行える(FR-041) */}
+                    <RemoveResidentButton
+                      groupId={group.id}
+                      residentId={resident.id}
+                      name={resident.name}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>

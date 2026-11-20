@@ -137,6 +137,13 @@ CASES: list[Case] = [
     Case("POST", "/api/device/switch", device_only(200)),
     # --- US3: 利用者一覧 ---
     Case("GET", "/api/groups/{group_id}/residents", members(200), params=GROUP),
+    # 利用者の登録解除は、メンバーも行える(FR-041、FR-047)
+    Case(
+        "DELETE",
+        "/api/groups/{group_id}/residents/{resident_id}",
+        members(204),
+        params={**GROUP, "resident_id": "resident_id"},
+    ),
     # --- US4: コードの発行と無効化 ---
     # 利用者用は所属していれば扱える。管理者用はオーナーに限る(FR-041)
     Case("POST", "/api/groups/{group_id}/entries/resident/issue", members(200), params=GROUP),
@@ -258,6 +265,7 @@ class World:
             "admin_code": admin_entry.code or "",
             "resident_code": factory.entry(self.group, "resident").code or "",
             "member_id": member.id,
+            "resident_id": resident.id,
             "owner_id": owner.id,
             "join_request_id": join.id,
             "name_request_id": name_request.id,
