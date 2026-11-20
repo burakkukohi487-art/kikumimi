@@ -6,7 +6,8 @@ export type Role = "owner" | "member";
 
 export type Group = { id: string; name: string; role: Role };
 
-export type EntryStatus = "not_issued" | "active" | "expired" | "disabled";
+/** 期限切れの管理者用コードは、API が `not_issued` として返すので画面には現れない(FR-048)。 */
+export type EntryStatus = "not_issued" | "active" | "disabled";
 
 export type DisabledReason = "manual" | "too_many_failures" | null;
 

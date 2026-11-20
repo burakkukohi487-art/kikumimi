@@ -404,9 +404,11 @@ class TestAdminCode:
 
         frozen_clock.advance(seconds=1)
         view = owner_client.get(entries_path(group)).json()["admin"]
-        assert view["status"] == "expired"
-        # 期限切れでも、どのコードだったかは画面で確かめられる
-        assert view["code"] == body["code"]
+        # 期限切れのコードは使えないので、発行する前と同じ表示に戻す(FR-048)
+        assert view["status"] == "not_issued"
+        assert view["code"] is None
+        assert view["expires_at"] is None
+        assert body["code"] not in str(view)
 
     def test_expired_code_is_not_accepted_and_not_counted(
         self,

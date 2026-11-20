@@ -153,10 +153,21 @@ def admin_entry_view(entry: GroupEntry) -> AdminEntryOut:
     Returns:
         画面に返す値。
     """
+    status = entry_status(entry)
+    if status == "expired":
+        # 期限切れのコードは二度と使えないので、表示しても配り直しの誤りを招くだけである。
+        # 発行する前と同じ表示に戻す(FR-048)。照合での期限切れの扱いは entry_status のまま
+        return AdminEntryOut(
+            url=entry_url(entry),
+            code=None,
+            status="not_issued",
+            expires_at=None,
+            disabled_reason=None,
+        )
     return AdminEntryOut(
         url=entry_url(entry),
         code=entry.code,
-        status=entry_status(entry),
+        status=status,
         expires_at=entry.expires_at,
         disabled_reason=entry.disabled_reason,
     )

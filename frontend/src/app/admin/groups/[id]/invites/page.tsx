@@ -8,7 +8,6 @@ import type { DisabledReason, Entries, EntryStatus, Group } from "@/lib/types";
 const STATUS_LABEL: Record<EntryStatus, string> = {
   not_issued: "未発行",
   active: "有効",
-  expired: "期限切れ",
   disabled: "無効",
 };
 
@@ -102,11 +101,9 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
           <p>
             コード: <span className="admin-code">{admin.code ?? "(なし)"}</span>
           </p>
-          {admin.expires_at && admin.status !== "disabled" && (
-            <p>
-              有効期限: {timeFormat.format(new Date(admin.expires_at))}
-              {admin.status === "expired" && "(過ぎています)"}
-            </p>
+          {/* 期限切れのコードは API が返さない(FR-048)。有効な間だけ期限を出す */}
+          {admin.expires_at && admin.status === "active" && (
+            <p>有効期限: {timeFormat.format(new Date(admin.expires_at))}</p>
           )}
           <p>
             リンク: <span className="admin-url">{admin.url}</span>
