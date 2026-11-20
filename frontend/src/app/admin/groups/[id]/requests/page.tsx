@@ -40,14 +40,16 @@ export default async function RequestsPage({
 
       <section className="admin-card" aria-labelledby="name-requests">
         <h2 id="name-requests">登録済みの名前での利用の申請</h2>
-        <p className="admin-muted">
-          登録済みの名前が、別の端末から入力されました。入力した方に確かめて、本人であれば承認し、
-          別の方であれば却下してください。承認すると、それまで使っていた端末は使えなくなります。
-          却下すると、フルネームやあだ名など見分けのつく名前で登録し直すよう案内します。
-        </p>
         {nameRequests.length === 0 ? (
           <p className="admin-muted">未処理の申請はありません。</p>
         ) : (
+          <>
+          {/* 「入力されました」は申請があるときだけの事実なので、申請がないときは出さない */}
+          <p className="admin-muted">
+            登録済みの名前が、別の端末から入力されました。入力した方に確かめて、本人であれば承認し、
+            別の方であれば却下してください。承認すると、それまで使っていた端末は使えなくなります。
+            却下すると、フルネームやあだ名など見分けのつく名前で登録し直すよう案内します。
+          </p>
           <table className="admin-table">
             <thead>
               <tr>
@@ -71,6 +73,7 @@ export default async function RequestsPage({
               ))}
             </tbody>
           </table>
+          </>
         )}
       </section>
 

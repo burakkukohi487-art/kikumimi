@@ -43,8 +43,12 @@ test("登録済みの名前を入力すると確認待ちになり、承認さ�
   await notice.getByRole("link", { name: "申請を確認する" }).click();
   const requests = adminPage.getByRole("region", { name: "登録済みの名前での利用の申請" });
   await expect(requests.getByRole("cell", { name: scene.name, exact: true })).toBeVisible();
+  // 申請があるときは、承認と却下の意味を説明する
+  await expect(requests.getByText("別の端末から入力されました")).toBeVisible();
   await requests.getByRole("button", { name: `${scene.name}さんの申請を承認する` }).click();
   await expect(requests.getByText("未処理の申請はありません")).toBeVisible();
+  // 申請がなくなったら、「入力されました」という説明も消える(実際と食い違わないように)
+  await expect(requests.getByText("別の端末から入力されました")).toHaveCount(0);
 
   // 申請した端末は、何も操作しなくても利用者画面へ進む
   await expect(page).toHaveURL(/\/home$/, AUTO_UPDATE);
