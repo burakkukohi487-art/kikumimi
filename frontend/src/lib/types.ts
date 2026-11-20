@@ -42,6 +42,12 @@ export type Member = { admin_id: string; name: string; email: string; role: Role
 
 export type JoinRequestForOwner = { id: string; name: string; email: string; created_at: string };
 
+/** 管理者用の入口を開いた時点の自分の状態(FR-045)。`none` ではグループの情報を持たない。 */
+export type JoinStatus =
+  | { status: "already_member"; group_name: string; group_id: string }
+  | { status: "pending"; group_name: string }
+  | { status: "none" };
+
 export type MyJoinRequest = {
   id: string;
   group_name: string;

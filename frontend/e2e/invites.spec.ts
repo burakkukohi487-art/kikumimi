@@ -282,15 +282,40 @@ test.describe("参加申請", () => {
     expect(blocked?.status()).toBe(404);
   });
 
-  test("すでに参加している管理者には、参加済みと案内する", async ({ page, context }) => {
+  test("すでに参加している管理者には、入口を開いた時点で参加済みと案内する", async ({
+    page,
+    context,
+  }) => {
     await registerAdmin(context);
     const group = await createGroup(context, "ひだまり");
     const invite = await issueAdminCode(context, group.id);
 
+    // コードを入力する前に分かる(FR-045)
     await page.goto(pathOf(invite.url));
-    await page.getByLabel("招待コード").fill(invite.code);
-    await page.getByRole("button", { name: "参加を申請する" }).click();
-    await expect(page.getByText("すでに「ひだまり」に参加しています")).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("すでに「ひだまり」に参加しています");
+    await expect(page.getByLabel("招待コード")).toHaveCount(0);
+    await page.getByRole("link", { name: "グループを開く" }).click();
+    await expect(page).toHaveURL(new RegExp(`/admin/groups/${group.id}$`));
+  });
+
+  test("申請中の管理者には、入口を開いた時点で申請中と案内する", async ({ context, browser }) => {
+    await registerAdmin(context);
+    const group = await createGroup(context, "ひだまり");
+    const invite = await issueAdminCode(context, group.id);
+
+    const applicant = await newContext(browser);
+    await registerAdmin(applicant);
+    const page = await applicant.newPage();
+    await page.goto(pathOf(invite.url));
+    // まだ申請していない管理者には、グループ名を出さない(FR-040)
+    await expect(page.getByLabel("招待コード")).toBeVisible();
+    await expect(page.getByText("ひだまり")).toHaveCount(0);
+
+    expect(await applyToJoin(applicant, invite.url, invite.code)).toBe(202);
+    await page.reload();
+    await expect(page.getByRole("status")).toContainText("「ひだまり」への参加を申請中です");
+    await expect(page.getByLabel("招待コード")).toHaveCount(0);
+    await applicant.close();
   });
 
   test("利用者用の入口や存在しない入口では、参加の画面を出さない", async ({ page, context }) => {
