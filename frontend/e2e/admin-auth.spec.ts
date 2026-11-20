@@ -41,6 +41,21 @@ for (const path of ["/admin/login", "/admin/register"]) {
   });
 }
 
+test("/admin/groups/new の見出しとフォームは左右中央にあり、ヘッダーは main の外にある", async ({
+  page,
+  context,
+}) => {
+  await registerAdmin(context);
+  await page.goto("/admin/groups/new");
+  const main = page.locator("main");
+  await expect(main.locator("header")).toHaveCount(0);
+  const width = page.viewportSize()!.width;
+  for (const target of [main.getByRole("heading", { level: 1 }), main.locator("form")]) {
+    const box = (await target.boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(12);
+  }
+});
+
 test("同じメールアドレスでは登録できない", async ({ page, context }) => {
   const { email } = await registerAdmin(context);
   await context.clearCookies();
