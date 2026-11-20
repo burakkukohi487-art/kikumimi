@@ -35,6 +35,7 @@ register と login は、利用者として利用中(登録済みまたは確認
 | POST `/api/groups` | ログイン | `name` | 201 `{id, name, role}` |
 | GET `/api/groups/{id}` | 所属 | なし | 200 `{id, name, role}` |
 | GET `/api/groups/{id}/residents` | 所属 | なし | 200 `[{id, name, created_at}]` |
+| DELETE `/api/groups/{id}/residents/{residentId}` | 所属 | なし | 204(他のグループや存在しない ID は 404 `not_found`) |
 | GET `/api/groups/{id}/notifications` | 所属 | なし | 200 下記 |
 
 通知の例:
@@ -55,6 +56,10 @@ register と login は、利用者として利用中(登録済みまたは確認
 |---|---|---|---|---|
 | GET `/api/groups/{id}/members` | 所属 | なし | 200 `[{admin_id, name, email, role}]` | |
 | PUT `/api/groups/{id}/members/{adminId}/role` | オーナー | `role` | 200 | 409 `last_owner` |
+| DELETE `/api/groups/{id}/members/{adminId}` | オーナー | なし | 204 | 404 `not_found`、409 `last_owner` |
+| POST `/api/groups/{id}/leave` | 所属 | なし | 204 | 409 `last_owner` |
+
+除外と脱退(FR-046)も、役割の変更と同じくグループの行をロックしてからオーナーの人数を数え、最後の1名のオーナーは外さない。オーナーが自分自身を指定した DELETE は脱退と同じに扱う。
 
 役割の変更は、グループの行をロックしてから、操作者がまだオーナーかを確かめ直す。ロックを待つ間に別のオーナーが操作者の権限を取り消していた場合は、403 `owner_required` を返す。
 
@@ -89,7 +94,7 @@ register と login は、利用者として利用中(登録済みまたは確認
 }
 ```
 
-`status` は `not_issued`、`active`、`expired`、`disabled` のいずれか。
+`status` は `not_issued`、`active`、`disabled` のいずれか。有効期限を過ぎた管理者用のコードは、`code` と `expires_at` を `null` にして `not_issued` として返す(FR-048)。期限切れのコードは使えないので、表示しても混乱を招くだけだからである。
 
 `prefilled_url` はコード入りの入口(FR-042)で、利用者用にのみ含める。`status` が `active` のときだけ値を持ち、それ以外は `null` とする。
 
