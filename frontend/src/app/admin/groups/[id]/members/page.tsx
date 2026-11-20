@@ -1,5 +1,6 @@
 import { AdminHeader } from "@/components/AdminHeader";
 import { GroupNav } from "@/components/GroupNav";
+import { RemoveMemberButton } from "@/components/RemoveMemberButton";
 import { RoleButton } from "@/components/RoleButton";
 import { adminGet, requireAdmin } from "@/lib/auth";
 import type { Group, Member } from "@/lib/types";
@@ -31,8 +32,8 @@ export default async function MembersPage({ params }: PageProps<"/admin/groups/[
       <section className="admin-card" aria-labelledby="members">
         <h2 id="members">メンバー</h2>
         <p className="admin-muted">
-          オーナーは、管理者の招待と承認、オーナー権限の付与と取り消しを行えます。
-          グループには1名以上のオーナーが必要です。
+          オーナーは、管理者の招待と承認、オーナー権限の付与と取り消し、グループから外す操作を行えます。
+          自分でグループを抜けることは、誰でもできます。グループには1名以上のオーナーが必要です。
         </p>
         <table className="admin-table">
           <thead>
@@ -40,31 +41,56 @@ export default async function MembersPage({ params }: PageProps<"/admin/groups/[
               <th scope="col">名前</th>
               <th scope="col">メールアドレス</th>
               <th scope="col">役割</th>
-              {isOwner && <th scope="col">操作</th>}
+              {/* 自分の行の「グループを抜ける」は全員が使うので、操作の列は全員に出す */}
+              <th scope="col">操作</th>
             </tr>
           </thead>
           <tbody>
-            {members.map((member) => (
-              <tr key={member.admin_id}>
-                <td>
-                  {member.name}
-                  {member.admin_id === me.id && <span className="admin-muted">(自分)</span>}
-                </td>
-                {/* 名前が重なっても見分けられるよう、メールアドレスも並べる(FR-043) */}
-                <td>{member.email}</td>
-                <td>{ROLE_LABEL[member.role]}</td>
-                {isOwner && (
+            {members.map((member) => {
+              const isSelf = member.admin_id === me.id;
+              return (
+                <tr key={member.admin_id}>
                   <td>
-                    <RoleButton
-                      groupId={group.id}
-                      adminId={member.admin_id}
-                      email={member.email}
-                      role={member.role}
-                    />
+                    {member.name}
+                    {isSelf && <span className="admin-muted">(自分)</span>}
                   </td>
-                )}
-              </tr>
-            ))}
+                  {/* 名前が重なっても見分けられるよう、メールアドレスも並べる(FR-043) */}
+                  <td>{member.email}</td>
+                  <td>{ROLE_LABEL[member.role]}</td>
+                  <td>
+                    <div className="admin-row">
+                      {isOwner && (
+                        <RoleButton
+                          groupId={group.id}
+                          adminId={member.admin_id}
+                          email={member.email}
+                          role={member.role}
+                        />
+                      )}
+                      {isSelf ? (
+                        <RemoveMemberButton
+                          groupId={group.id}
+                          groupName={group.name}
+                          target={{ kind: "self" }}
+                        />
+                      ) : (
+                        isOwner && (
+                          <RemoveMemberButton
+                            groupId={group.id}
+                            groupName={group.name}
+                            target={{
+                              kind: "other",
+                              adminId: member.admin_id,
+                              label: `${member.name}(${member.email})さん`,
+                            }}
+                          />
+                        )
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </section>

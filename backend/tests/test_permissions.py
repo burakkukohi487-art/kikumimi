@@ -26,6 +26,7 @@ ERROR_STATUS = {
     "device_busy": 409,
     "device_in_use": 409,
     "admin_logged_in": 409,
+    "last_owner": 409,
 }
 
 
@@ -183,6 +184,19 @@ CASES: list[Case] = [
         owners(200),
         body={"role": "owner"},
         params={**GROUP, "admin_id": "member_id"},
+    ),
+    # 他の管理者を外すのはオーナーだけ。抜けるのは誰でもできるが、最後のオーナーは抜けられない
+    Case(
+        "DELETE",
+        "/api/groups/{group_id}/members/{admin_id}",
+        owners(204),
+        params={**GROUP, "admin_id": "member_id"},
+    ),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/leave",
+        {**members(204), "owner": "last_owner"},
+        params=GROUP,
     ),
     Case("GET", "/api/groups/{group_id}/notifications", members(200), params=GROUP),
     # --- US5: 同名の申請 ---

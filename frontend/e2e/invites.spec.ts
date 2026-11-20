@@ -486,11 +486,72 @@ test.describe("オーナー権限", () => {
       "(自分)",
     );
     await expect(memberPage.getByRole("button", { name: /オーナー/ })).toHaveCount(0);
-    await expect(memberPage.getByRole("columnheader", { name: "操作" })).toHaveCount(0);
+    // 他の管理者を外すボタンもなく、自分の行に「グループを抜ける」だけがある
+    await expect(memberPage.getByRole("button", { name: /グループから外す/ })).toHaveCount(0);
+    await expect(memberPage.getByRole("button", { name: "グループを抜ける" })).toHaveCount(1);
     // 補助関数は全員を同じ名前で登録する。名前が重なっても、メールアドレスで見分けられる
     const ownerRow = memberPage.getByRole("row", { name: new RegExp(ownerEmail) });
     await expect(ownerRow.getByRole("cell").nth(0)).toHaveText("しょくいん");
     await expect(ownerRow.getByRole("cell").nth(1)).toHaveText(ownerEmail);
+    await member.context.close();
+  });
+
+  test("オーナーはメンバーをグループから外せ、外されたメンバーはグループを開けない", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await registerAdmin(context);
+    const group = await createGroup(context, "ひだまり");
+    const member = await addMember(browser, context, group.id);
+
+    await page.goto(`/admin/groups/${group.id}/members`);
+    const memberRow = page.getByRole("row", { name: new RegExp(member.email) });
+    // 取り消すと確認を閉じるだけで、何も変わらない
+    const cancelled = answerNextDialog(page, false);
+    await memberRow.getByRole("button", { name: /グループから外す/ }).click();
+    expect(await cancelled).toContain("外しますか");
+    await expect(memberRow).toBeVisible();
+
+    const accepted = answerNextDialog(page, true);
+    await memberRow.getByRole("button", { name: /グループから外す/ }).click();
+    await accepted;
+    await expect(page.getByRole("row", { name: new RegExp(member.email) })).toHaveCount(0);
+
+    const memberPage = await member.context.newPage();
+    const response = await memberPage.goto(`/admin/groups/${group.id}`);
+    expect(response?.status()).toBe(404);
+    await member.context.close();
+  });
+
+  test("自分でグループを抜けられる。最後のオーナーは抜けられず、理由を表示する", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await registerAdmin(context);
+    const group = await createGroup(context, "ひだまり");
+    const member = await addMember(browser, context, group.id);
+
+    // 最後のオーナーは抜けられない
+    await page.goto(`/admin/groups/${group.id}/members`);
+    const ownerRow = page.getByRole("row", { name: /\(自分\)/ });
+    const asked = answerNextDialog(page, true);
+    await ownerRow.getByRole("button", { name: "グループを抜ける" }).click();
+    expect(await asked).toContain("抜けますか");
+    await expect(ownerRow.getByRole("alert")).toHaveText("グループには1名以上のオーナーが必要です");
+
+    // メンバーは抜けられ、トップへ戻ってグループが一覧から消える
+    const memberPage = await member.context.newPage();
+    await memberPage.goto(`/admin/groups/${group.id}/members`);
+    const leave = answerNextDialog(memberPage, true);
+    await memberPage
+      .getByRole("row", { name: /\(自分\)/ })
+      .getByRole("button", { name: "グループを抜ける" })
+      .click();
+    await leave;
+    await expect(memberPage).toHaveURL(/\/admin$/);
+    await expect(memberPage.getByRole("link", { name: "ひだまり" })).toHaveCount(0);
     await member.context.close();
   });
 

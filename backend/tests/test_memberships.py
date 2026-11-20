@@ -182,3 +182,65 @@ class TestGrantAndRevoke:
         set_role(scene.owner_client, scene, scene.member, "owner")
         assert role_of(db, other, scene.owner) == "member"
         assert role_of(db, other, scene.member) == "owner"
+
+
+class TestRemoveAndLeave:
+    """管理者の除外と脱退(FR-046)。"""
+
+    def remove(self, client: TestClient, scene: Scene, admin: Admin):
+        return client.delete(f"{scene.members_path}/{admin.id}")
+
+    def leave(self, client: TestClient, scene: Scene):
+        return client.post(f"/api/groups/{scene.group.id}/leave")
+
+    def test_owner_removes_a_member(self, scene: Scene, db: Session) -> None:
+        assert self.remove(scene.owner_client, scene, scene.member).status_code == 204
+        db.expire_all()
+        assert db.get(Membership, {"group_id": scene.group.id, "admin_id": scene.member.id}) is None
+        # 外された管理者には、グループは存在しないのと同じに見える(FR-031)
+        for path in ("", "/residents", "/members"):
+            assert scene.member_client.get(f"/api/groups/{scene.group.id}{path}").status_code == 404
+
+    def test_owner_removes_another_owner(self, scene: Scene) -> None:
+        set_role(scene.owner_client, scene, scene.member, "owner")
+        assert self.remove(scene.owner_client, scene, scene.member).status_code == 204
+
+    def test_member_cannot_remove_others(self, scene: Scene) -> None:
+        response = self.remove(scene.member_client, scene, scene.owner)
+        assert response.status_code == 403
+        assert response.json() == {"error": {"code": "owner_required"}}
+
+    def test_last_owner_cannot_be_removed_or_leave(self, scene: Scene, db: Session) -> None:
+        for response in (
+            self.remove(scene.owner_client, scene, scene.owner),
+            self.leave(scene.owner_client, scene),
+        ):
+            assert response.status_code == 409
+            assert response.json() == {"error": {"code": "last_owner"}}
+        assert role_of(db, scene.group, scene.owner) == "owner"
+
+    def test_member_can_leave(self, scene: Scene, db: Session) -> None:
+        assert self.leave(scene.member_client, scene).status_code == 204
+        db.expire_all()
+        assert db.get(Membership, {"group_id": scene.group.id, "admin_id": scene.member.id}) is None
+        assert scene.member_client.get("/api/groups").json() == []
+
+    def test_owner_can_leave_when_another_owner_remains(self, scene: Scene) -> None:
+        set_role(scene.owner_client, scene, scene.member, "owner")
+        assert self.leave(scene.owner_client, scene).status_code == 204
+        assert scene.owner_client.get(f"/api/groups/{scene.group.id}").status_code == 404
+
+    def test_unknown_admin_is_not_found(self, scene: Scene, factory: Factory) -> None:
+        outsider = factory.admin()
+        assert self.remove(scene.owner_client, scene, outsider).status_code == 404
+
+    def test_removed_admin_can_apply_again(self, scene: Scene, factory: Factory) -> None:
+        # 外された後も、招待されれば戻れる
+        self.remove(scene.owner_client, scene, scene.member)
+        entry = factory.issue_admin_code(scene.group, "adm123")
+        status = scene.member_client.get(f"/api/entries/{entry.entry_token}/join").json()
+        assert status == {"status": "none"}
+        response = scene.member_client.post(
+            f"/api/entries/{entry.entry_token}/join", json={"code": "adm123"}
+        )
+        assert response.status_code == 202

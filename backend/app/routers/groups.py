@@ -13,7 +13,7 @@ from app.schemas import (
     ResidentOut,
     RoleUpdate,
 )
-from app.services.memberships import change_role, create_group
+from app.services.memberships import change_role, create_group, remove_member
 from app.services.requests import notifications
 
 router = APIRouter(prefix="/api/groups", tags=["groups"])
@@ -82,6 +82,21 @@ def list_members(member: CurrentMembership, db: Db) -> list[MemberOut]:
     return [
         MemberOut(admin_id=m.admin_id, name=a.name, email=a.email, role=m.role) for m, a in rows
     ]
+
+
+@router.delete("/{group_id}/members/{admin_id}", status_code=204)
+def delete_member(admin_id: str, owner: OwnerMembership, db: Db) -> None:
+    """管理者をグループから外す(FR-046)。
+
+    管理者を減らすことも管理者の変更なので、オーナーに限る(FR-041)。最後のオーナーは外せない。
+    """
+    remove_member(db, owner.group_id, owner.admin_id, admin_id)
+
+
+@router.post("/{group_id}/leave", status_code=204)
+def leave_group(member: CurrentMembership, db: Db) -> None:
+    """自分でグループを抜ける(FR-046)。最後のオーナーは抜けられない。"""
+    remove_member(db, member.group_id, member.admin_id, member.admin_id)
 
 
 @router.put("/{group_id}/members/{admin_id}/role")

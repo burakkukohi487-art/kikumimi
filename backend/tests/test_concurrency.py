@@ -208,6 +208,36 @@ class TestLastOwner:
         )
         assert owners == 1
 
+    def test_two_owners_removing_and_leaving_at_once_leave_one_owner(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        # 除外と脱退も、役割の変更と同じロックで数えるので、オーナーが0人にならない(FR-046)
+        first, second = factory.admin(), factory.admin()
+        group = factory.group(first)
+        factory.membership(group, second, "owner")
+        statuses = run_together(
+            [
+                poster(factory.login(new_client(), first), f"/api/groups/{group.id}/leave"),
+                poster(
+                    factory.login(new_client(), second),
+                    f"/api/groups/{group.id}/members/{first.id}",
+                    method="DELETE",
+                ),
+                poster(
+                    factory.login(new_client(), first),
+                    f"/api/groups/{group.id}/members/{second.id}",
+                    method="DELETE",
+                ),
+            ]
+        )
+        assert 204 in statuses
+        owners = db.scalar(
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.group_id == group.id, Membership.role == "owner")
+        )
+        assert owners == 1
+
 
 class TestJoinRequests:
     def test_only_the_first_decision_takes_effect(

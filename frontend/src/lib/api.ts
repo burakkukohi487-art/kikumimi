@@ -33,7 +33,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
 }
 
 type Options = {
-  method?: "GET" | "POST" | "PUT";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   /**
    * 401 `not_authenticated` のときにログイン画面へ移動するか。既定は true。

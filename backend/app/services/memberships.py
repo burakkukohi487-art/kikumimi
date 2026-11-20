@@ -32,6 +32,64 @@ def create_group(db: Session, admin: Admin, name: str) -> CareGroup:
     return group
 
 
+def _lock_group(db: Session, group_id: str) -> None:
+    # オーナーの人数を数える操作(役割の変更、除外、脱退)を、グループごとに1件ずつ行う
+    db.execute(select(CareGroup.id).where(CareGroup.id == group_id).with_for_update())
+
+
+def _current(db: Session, group_id: str, admin_id: str) -> Membership | None:
+    # 権限の確認で先に読んだ値ではなく、ロックの後の最新の値で判定する
+    return db.scalar(
+        select(Membership)
+        .where(Membership.group_id == group_id, Membership.admin_id == admin_id)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _owner_count(db: Session, group_id: str) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(Membership)
+        .where(Membership.group_id == group_id, Membership.role == "owner")
+    )
+
+
+def remove_member(
+    db: Session, group_id: str, requester_id: str, target_admin_id: str
+) -> None:
+    """管理者をグループから外す。自分を指定すれば脱退になる(FR-046)。
+
+    他の管理者を外せるのはオーナーだけである(FR-041)。最後の1名のオーナーは外さない。
+    外すとグループの情報を見られなくなるので、オーナーのいないグループが残ると誰も
+    管理できなくなるためである。役割の変更と同じくグループの行をロックしてから数えるので、
+    除外、脱退、権限の取り消しが同時に起きても、オーナーは必ず残る(FR-037)。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+        requester_id: 操作する管理者の ID。
+        target_admin_id: 外す管理者の ID。`requester_id` と同じなら脱退。
+
+    Raises:
+        ApiError: 403 `owner_required`(他の管理者を外そうとしたがオーナーではない)、
+            404 `not_found`(対象が所属していない)、409 `last_owner`。
+    """
+    _lock_group(db, group_id)
+    requester = _current(db, group_id, requester_id)
+    if requester is None:
+        # ロックを待つ間に、自分が外されていた
+        raise ApiError(404, errors.NOT_FOUND)
+    if target_admin_id != requester_id and requester.role != "owner":
+        raise ApiError(403, errors.OWNER_REQUIRED)
+    target = _current(db, group_id, target_admin_id)
+    if target is None:
+        raise ApiError(404, errors.NOT_FOUND)
+    if target.role == "owner" and _owner_count(db, group_id) <= 1:
+        raise ApiError(409, errors.LAST_OWNER)
+    db.delete(target)
+    db.commit()
+
+
 def change_role(
     db: Session, group_id: str, requester_id: str, target_admin_id: str, role: Role
 ) -> None:
@@ -52,30 +110,15 @@ def change_role(
         ApiError: 403 `owner_required`(ロックを待つ間に操作者がオーナーでなくなった)、
             404 `not_found`(対象が所属していない)、409 `last_owner`。
     """
-    db.execute(select(CareGroup.id).where(CareGroup.id == group_id).with_for_update())
-
-    def current(admin_id: str) -> Membership | None:
-        # 権限の確認で先に読んだ値ではなく、ロックの後の最新の値で判定する
-        return db.scalar(
-            select(Membership)
-            .where(Membership.group_id == group_id, Membership.admin_id == admin_id)
-            .execution_options(populate_existing=True)
-        )
-
-    requester = current(requester_id)
+    _lock_group(db, group_id)
+    requester = _current(db, group_id, requester_id)
     if requester is None or requester.role != "owner":
         raise ApiError(403, errors.OWNER_REQUIRED)
-    target = current(target_admin_id)
+    target = _current(db, group_id, target_admin_id)
     if target is None:
         raise ApiError(404, errors.NOT_FOUND)
 
-    if target.role == "owner" and role == "member":
-        owners = db.scalar(
-            select(func.count())
-            .select_from(Membership)
-            .where(Membership.group_id == group_id, Membership.role == "owner")
-        )
-        if owners <= 1:
-            raise ApiError(409, errors.LAST_OWNER)
+    if target.role == "owner" and role == "member" and _owner_count(db, group_id) <= 1:
+        raise ApiError(409, errors.LAST_OWNER)
     target.role = role
     db.commit()
