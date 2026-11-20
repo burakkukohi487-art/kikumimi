@@ -81,9 +81,12 @@ test("グループを切り替えると、選んだグループの利用者だ�
   await expect(page.getByText(names[0])).toBeVisible();
   await expect(page.getByText(names[1])).toHaveCount(0);
 
-  const switcher = page.getByRole("navigation", { name: "グループの切り替え" });
-  await switcher.getByRole("link", { name: "こもれび" }).click();
+  // グループが増えてもはみ出さないよう、プルダウンで選ぶ
+  const switcher = page.getByLabel("グループ", { exact: true });
+  await expect(switcher).toHaveValue(groups[0].id);
+  await switcher.selectOption({ label: "こもれび" });
   await expect(page).toHaveURL(new RegExp(`/admin/groups/${groups[1].id}$`));
+  await expect(page.getByLabel("グループ", { exact: true })).toHaveValue(groups[1].id);
   await expect(page.getByRole("heading", { name: "こもれび" })).toBeVisible();
   await expect(page.getByText(names[1])).toBeVisible();
   await expect(page.getByText(names[0])).toHaveCount(0);
