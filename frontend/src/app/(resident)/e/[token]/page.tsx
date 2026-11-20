@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { NoEntryGuide } from "@/components/NoEntryGuide";
 import { ResidentEntryForm } from "@/components/ResidentEntryForm";
+import { isAdminLoggedIn } from "@/lib/auth";
 import { deviceDestination, getDeviceState } from "@/lib/device";
 import { residentMessages } from "@/lib/messages";
 import { isStatus, serverGet } from "@/lib/server-api";
@@ -29,6 +31,24 @@ export default async function ResidentEntryPage({
 
   if (!(await isResidentEntry(token))) {
     return <NoEntryGuide />;
+  }
+
+  if (await isAdminLoggedIn()) {
+    // 職員がログインしたまま端末を渡すと、利用者が管理画面を開けてしまう。入力させず、
+    // 先にログアウトするよう案内する(FR-044、R19)。送っても API が拒否する
+    return (
+      <main className="resident">
+        <h1>はじめる前に</h1>
+        <p className="resident-notice" role="status">
+          {residentMessages.admin_logged_in}。
+        </p>
+        <p>
+          <Link className="resident-link" href="/admin">
+            管理画面を開く
+          </Link>
+        </p>
+      </main>
+    );
   }
 
   return (

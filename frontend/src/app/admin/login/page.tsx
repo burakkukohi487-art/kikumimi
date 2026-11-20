@@ -1,13 +1,16 @@
 import Link from "next/link";
 
 import { AuthForm } from "@/components/AuthForm";
+import { DeviceInUseGuide } from "@/components/DeviceInUseGuide";
 import { safeNext } from "@/lib/auth";
 import { isLoginReason } from "@/lib/auth-path";
+import { getDeviceState, isDeviceInUse } from "@/lib/device";
 import { adminMessage } from "@/lib/messages";
 
 /** 管理者のログイン画面。 */
 export default async function LoginPage({ searchParams }: PageProps<"/admin/login">) {
   const { next, reason } = await searchParams;
+  const device = await getDeviceState();
   const dest = safeNext(typeof next === "string" ? next : undefined);
   const registerHref =
     dest === "/admin" ? "/admin/register" : `/admin/register?next=${encodeURIComponent(dest)}`;
@@ -21,7 +24,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/admin/logi
           {adminMessage(reason)}
         </p>
       )}
-      <AuthForm endpoint="/api/auth/login" submitLabel="ログイン" next={dest} />
+      {isDeviceInUse(device) ? (
+        <DeviceInUseGuide device={device} />
+      ) : (
+        <AuthForm endpoint="/api/auth/login" submitLabel="ログイン" next={dest} />
+      )}
       <p>
         アカウントがない方は <Link href={registerHref}>アカウントを登録する</Link>
       </p>

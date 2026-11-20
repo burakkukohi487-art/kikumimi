@@ -78,6 +78,23 @@ export async function requireAdmin(path: string): Promise<Me> {
 }
 
 /**
+ * 管理者としてログイン中か確かめる。移動はしない。
+ *
+ * 利用者の画面で、ログイン中なら利用者として始めさせないために使う(FR-044、R19)。
+ */
+export async function isAdminLoggedIn(): Promise<boolean> {
+  try {
+    await serverGet<Me>("/api/auth/me");
+    return true;
+  } catch (error) {
+    if (isStatus(error, 401)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
  * 管理画面のデータを取得する。所属していないグループなら 404 の画面にする。
  *
  * 401 はログイン画面へ移動する。`requireAdmin` の後でもログインは切れうるためである。

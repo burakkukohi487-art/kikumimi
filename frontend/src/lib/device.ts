@@ -18,6 +18,14 @@ export async function getDeviceState(): Promise<DeviceState> {
 }
 
 /**
+ * 利用者として利用中の端末か判定する。利用中の間は、管理者として登録もログインもできない
+ * (FR-044、R19)。backend の `no_device_in_use` と同じ条件にする。
+ */
+export function isDeviceInUse(device: DeviceState): boolean {
+  return device.state === "registered" || device.state === "pending";
+}
+
+/**
  * 端末の状態から、表示すべき画面のパスを返す。
  *
  * @param device 端末の状態。
