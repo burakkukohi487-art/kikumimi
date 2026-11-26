@@ -3,6 +3,9 @@
 .env.*
 !env.example
 
+# 展示用の Wi-Fi の QR(ホットスポットのパスワードを含む)
+scripts/wifi-qr.png
+
 # Python
 __pycache__/
 *.pyc
