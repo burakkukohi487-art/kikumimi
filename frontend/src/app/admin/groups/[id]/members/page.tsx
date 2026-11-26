@@ -1,5 +1,6 @@
 import { AdminHeader } from "@/components/AdminHeader";
 import { GroupNav } from "@/components/GroupNav";
+import { GroupSwitcher } from "@/components/GroupSwitcher";
 import { RemoveMemberButton } from "@/components/RemoveMemberButton";
 import { RoleButton } from "@/components/RoleButton";
 import { adminGet, requireAdmin } from "@/lib/auth";
@@ -20,12 +21,16 @@ export default async function MembersPage({ params }: PageProps<"/admin/groups/[
   const me = await requireAdmin(path);
   const groupApi = `/api/groups/${encodeURIComponent(id)}`;
   const group = await adminGet<Group>(groupApi, path);
-  const members = await adminGet<Member[]>(`${groupApi}/members`, path);
+  const [members, groups] = await Promise.all([
+    adminGet<Member[]>(`${groupApi}/members`, path),
+    adminGet<Group[]>("/api/groups", path),
+  ]);
   const isOwner = group.role === "owner";
 
   return (
     <main className="admin">
       <AdminHeader me={me} />
+      <GroupSwitcher groups={groups} currentId={group.id} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />
 

@@ -338,6 +338,69 @@ body {
   border-radius: 6px;
 }
 
+/* グループの切り替えのモーダル。dialog 自身の余白を 0 にして、余白を押しても
+   背景を押したことにならないよう、余白は中の要素に持たせる */
+.admin-dialog {
+  font-size: 16px;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.admin-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.admin-dialog-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-dialog-body h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.admin-dialog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* `.admin a` の色より優先させるため、dialog の中に限定して詳細度を上げる */
+.admin-dialog .admin-dialog-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.admin-dialog-item:hover,
+.admin-dialog-item:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+}
+
+.admin-dialog-item[aria-current="page"] {
+  border-color: var(--primary);
+  font-weight: bold;
+}
+
 .admin-notice-list {
   margin: 0;
   padding-left: 20px;

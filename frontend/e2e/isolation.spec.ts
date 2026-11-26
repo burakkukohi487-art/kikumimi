@@ -118,15 +118,45 @@ test("グループを切り替えると、選んだグループの利用者だ�
   await expect(page.getByText(names[0])).toBeVisible();
   await expect(page.getByText(names[1])).toHaveCount(0);
 
-  // グループが増えてもはみ出さないよう、プルダウンで選ぶ
-  const switcher = page.getByLabel("グループ", { exact: true });
-  await expect(switcher).toHaveValue(groups[0].id);
-  await switcher.selectOption({ label: "こもれび" });
+  // グループが増えてもはみ出さないよう、モーダルの一覧から選ぶ
+  await page.getByRole("button", { name: "グループを切り替える" }).click();
+  const dialog = page.getByRole("dialog", { name: "グループを選ぶ" });
+  await expect(dialog.getByRole("link", { name: /ひだまり/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await dialog.getByRole("link", { name: "こもれび" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/groups/${groups[1].id}$`));
-  await expect(page.getByLabel("グループ", { exact: true })).toHaveValue(groups[1].id);
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole("heading", { name: "こもれび" })).toBeVisible();
   await expect(page.getByText(names[1])).toBeVisible();
   await expect(page.getByText(names[0])).toHaveCount(0);
+});
+
+test("招待コードなどの画面でもグループを切り替えられ、同じ画面のまま移る", async ({
+  page,
+  context,
+}) => {
+  await registerAdmin(context);
+  const groups = [await createGroup(context, "ひだまり"), await createGroup(context, "こもれび")];
+
+  for (const sub of ["invites", "requests", "members"]) {
+    await page.goto(`/admin/groups/${groups[0].id}/${sub}`);
+    await expect(page.getByRole("heading", { name: "ひだまり", level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "グループを切り替える" }).click();
+    await page
+      .getByRole("dialog", { name: "グループを選ぶ" })
+      .getByRole("link", { name: "こもれび" })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/admin/groups/${groups[1].id}/${sub}$`));
+    await expect(page.getByRole("heading", { name: "こもれび", level: 1 })).toBeVisible();
+  }
+
+  // Esc で、選ばずに閉じられる
+  await page.getByRole("button", { name: "グループを切り替える" }).click();
+  await expect(page.getByRole("dialog", { name: "グループを選ぶ" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "グループを選ぶ" })).toBeHidden();
 });
 
 test("他のグループの URL を開いても 404 の画面になり、情報が見えない", async ({

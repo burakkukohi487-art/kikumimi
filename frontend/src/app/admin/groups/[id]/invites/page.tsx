@@ -2,6 +2,7 @@ import { AdminHeader } from "@/components/AdminHeader";
 import { EntryCodeActions } from "@/components/EntryCodeActions";
 import { EntryQrCode } from "@/components/EntryQrCode";
 import { GroupNav } from "@/components/GroupNav";
+import { GroupSwitcher } from "@/components/GroupSwitcher";
 import { adminGet, requireAdmin } from "@/lib/auth";
 import type { DisabledReason, Entries, EntryStatus, Group } from "@/lib/types";
 
@@ -46,12 +47,16 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
   const me = await requireAdmin(path);
   const groupApi = `/api/groups/${encodeURIComponent(id)}`;
   const group = await adminGet<Group>(groupApi, path);
-  const entries = await adminGet<Entries>(`${groupApi}/entries`, path);
+  const [entries, groups] = await Promise.all([
+    adminGet<Entries>(`${groupApi}/entries`, path),
+    adminGet<Group[]>("/api/groups", path),
+  ]);
   const { resident, admin } = entries;
 
   return (
     <main className="admin">
       <AdminHeader me={me} />
+      <GroupSwitcher groups={groups} currentId={group.id} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />
 

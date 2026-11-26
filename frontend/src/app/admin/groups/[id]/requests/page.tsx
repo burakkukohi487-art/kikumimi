@@ -1,5 +1,6 @@
 import { AdminHeader } from "@/components/AdminHeader";
 import { GroupNav } from "@/components/GroupNav";
+import { GroupSwitcher } from "@/components/GroupSwitcher";
 import { RequestActions } from "@/components/RequestActions";
 import { adminGet, requireAdmin } from "@/lib/auth";
 import type { Group, JoinRequestForOwner, NameRequest } from "@/lib/types";
@@ -26,15 +27,18 @@ export default async function RequestsPage({
   const groupApi = `/api/groups/${encodeURIComponent(id)}`;
   const group = await adminGet<Group>(groupApi, path);
   // 同名の申請は、メンバーも確認して処理できる(FR-025)
-  const nameRequests = await adminGet<NameRequest[]>(`${groupApi}/name-requests`, path);
-  const joinRequests =
+  const [nameRequests, joinRequests, groups] = await Promise.all([
+    adminGet<NameRequest[]>(`${groupApi}/name-requests`, path),
     group.role === "owner"
-      ? await adminGet<JoinRequestForOwner[]>(`${groupApi}/join-requests`, path)
-      : null;
+      ? adminGet<JoinRequestForOwner[]>(`${groupApi}/join-requests`, path)
+      : Promise.resolve(null),
+    adminGet<Group[]>("/api/groups", path),
+  ]);
 
   return (
     <main className="admin">
       <AdminHeader me={me} />
+      <GroupSwitcher groups={groups} currentId={group.id} />
       <h1>{group.name}</h1>
       <GroupNav group={group} />
 
