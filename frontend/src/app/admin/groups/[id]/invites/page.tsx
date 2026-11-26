@@ -1,4 +1,5 @@
 import { AdminHeader } from "@/components/AdminHeader";
+import { CopyButton } from "@/components/CopyButton";
 import { EntryCodeActions } from "@/components/EntryCodeActions";
 import { EntryQrCode } from "@/components/EntryQrCode";
 import { GroupNav } from "@/components/GroupNav";
@@ -36,6 +37,30 @@ function CodeStatus({ status, reason }: { status: EntryStatus; reason: DisabledR
   );
 }
 
+/** 招待コードと、そのコピーのボタン。コードがないときは、コピーするものがないのでボタンを出さない。 */
+function EntryCode({ code, label }: { code: string | null; label: string }) {
+  return (
+    <div className="admin-row">
+      <span>
+        コード: <span className="admin-code">{code ?? "(なし)"}</span>
+      </span>
+      {code !== null && <CopyButton value={code} label={label} />}
+    </div>
+  );
+}
+
+/** 入口のリンクと、そのコピーのボタン。 */
+function EntryLink({ url, label }: { url: string; label: string }) {
+  return (
+    <div className="admin-row">
+      <span>
+        リンク: <span className="admin-url">{url}</span>
+      </span>
+      <CopyButton value={url} label={label} />
+    </div>
+  );
+}
+
 /**
  * 招待コードの画面。入口のリンクと QR、コードを表示し、発行と無効化を行う。
  *
@@ -66,12 +91,8 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
           利用者の端末でこのリンクを開き、ユーザー名とコードを入力すると利用を始められます。
         </p>
         <CodeStatus status={resident.status} reason={resident.disabled_reason} />
-        <p>
-          コード: <span className="admin-code">{resident.code ?? "(なし)"}</span>
-        </p>
-        <p>
-          リンク: <span className="admin-url">{resident.url}</span>
-        </p>
+        <EntryCode code={resident.code} label="利用者用のコード" />
+        <EntryLink url={resident.url} label="利用者用の入口のリンク" />
         <EntryQrCode value={resident.url} label="利用者用の入口の QR コード" />
         <EntryCodeActions groupId={group.id} kind="resident" hasCode={resident.code !== null} />
 
@@ -82,9 +103,10 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
               コードを入力済みにして開く入口です。ユーザー名を入れるだけで始められます。
               コードを再発行または無効にすると使えなくなるので、印刷せずに画面で見せることをおすすめします。
             </p>
-            <p>
-              リンク: <span className="admin-url">{resident.prefilled_url}</span>
-            </p>
+            <EntryLink
+              url={resident.prefilled_url}
+              label="展示用(コード入り)の入口のリンク"
+            />
             <EntryQrCode
               value={resident.prefilled_url}
               label="展示用(コード入り)の入口の QR コード"
@@ -103,16 +125,12 @@ export default async function InvitesPage({ params }: PageProps<"/admin/groups/[
             申請が届いたら、申請の画面で承認してください。
           </p>
           <CodeStatus status={admin.status} reason={admin.disabled_reason} />
-          <p>
-            コード: <span className="admin-code">{admin.code ?? "(なし)"}</span>
-          </p>
+          <EntryCode code={admin.code} label="管理者用のコード" />
           {/* 期限切れのコードは API が返さない(FR-048)。有効な間だけ期限を出す */}
           {admin.expires_at && admin.status === "active" && (
             <p>有効期限: {timeFormat.format(new Date(admin.expires_at))}</p>
           )}
-          <p>
-            リンク: <span className="admin-url">{admin.url}</span>
-          </p>
+          <EntryLink url={admin.url} label="管理者用の入口のリンク" />
           <EntryQrCode value={admin.url} label="管理者用の入口の QR コード" />
           <EntryCodeActions groupId={group.id} kind="admin" hasCode={admin.code !== null} />
         </section>

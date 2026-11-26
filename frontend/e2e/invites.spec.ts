@@ -57,6 +57,39 @@ test.describe("招待コードの画面", () => {
     await expect(admin.getByRole("img", { name: "管理者用の入口の QR コード" })).toBeVisible();
   });
 
+  test("入口のリンクとコードを、ボタンでコピーできる", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await registerAdmin(context);
+    const group = await createGroup(context);
+
+    // 未発行のコードは、コピーするものがないのでボタンを出さない
+    await page.goto(`/admin/groups/${group.id}/invites`);
+    await expect(
+      section(page, "管理者用の入口").getByRole("button", { name: "管理者用のコードをコピー" }),
+    ).toHaveCount(0);
+
+    const invite = await issueAdminCode(context, group.id);
+    const entries = await getEntries(context, group.id);
+    await page.reload();
+    const cases = [
+      { region: "利用者用の入口", name: "利用者用のコードをコピー", value: entries.resident.code! },
+      { region: "利用者用の入口", name: "利用者用の入口のリンクをコピー", value: entries.resident.url },
+      {
+        region: "利用者用の入口",
+        name: "展示用(コード入り)の入口のリンクをコピー",
+        value: entries.resident.prefilled_url!,
+      },
+      { region: "管理者用の入口", name: "管理者用のコードをコピー", value: invite.code },
+      { region: "管理者用の入口", name: "管理者用の入口のリンクをコピー", value: entries.admin!.url },
+    ];
+    for (const { region, name, value } of cases) {
+      const button = section(page, region).getByRole("button", { name });
+      await button.click();
+      await expect(button.locator("xpath=..").getByRole("status")).toHaveText("コピーしました");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(value);
+    }
+  });
+
   test("管理者用のコードを発行して、無効にできる", async ({ page, context }) => {
     await registerAdmin(context);
     const group = await createGroup(context);
