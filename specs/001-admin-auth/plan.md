@@ -29,7 +29,7 @@
 
 **Performance Goals**: 登録済み端末で5秒以内に利用者画面を表示(SC-003)。グループ1件あたり数十人の規模
 
-**Constraints**: 外部サービスに依存しない(QR 生成も端末内)。本機能はGPUを使わない。展示会の LAN 内の HTTP でも動く
+**Constraints**: 外部サービスに依存しない(QR 生成も端末内)。本機能はGPUを使わない。展示会の LAN 内の HTTP でも動く。展示会と実機の確認では、会場の Wi-Fi やルーターを使わず、ノートPCのモバイルホットスポットを LAN にする(`scripts/exhibit-hotspot.ps1`)。インターネットのない会場でも来場者のスマホをつなげ、会話データを施設や会場の外へ出さないため(憲法II)
 
 **Scale/Scope**: 小規模施設と展示デモ。画面は利用者向け4、管理者向け9
 
@@ -88,7 +88,7 @@ spec の受け入れシナリオ、エッジケース、SC を自動試験で網
 | II. プライバシーとローカル処理 | 合格 | 会話データを扱わない。外部サービスを使わず、QR も端末内で生成する |
 | III. AIの役割の限定 | 合格 | AIを使わない |
 | IV. アクセシビリティ | **逸脱を記録** | 利用開始の入力はテキストのみ。下の Complexity Tracking を参照 |
-| 技術スタック | 合格 | モノレポ、Next.js、FastAPI、MySQL を使用し、すべてノートPCの docker compose で起動する。推論用のPCと同時利用の基準は本機能では使わない。Ollama、VOICEVOX、STT は使う機能で追加する |
+| 技術スタック | 合格 | モノレポ、Next.js、FastAPI、MySQL を使用し、すべてノートPCの docker compose で起動する。推論用のPCと同時利用の基準は本機能では使わない。Ollama、VOICEVOX、STT は使う機能で追加する。`scripts/exhibit-hotspot.ps1` はサービスではなく、Windows のモバイルホットスポットを操作する補助なので、docker compose の外(ノートPCの PowerShell)で動かす。Windows のホットスポットは、Linux の仮想マシンで動くコンテナからは操作できないため |
 | 開発プロセス | 合格 | 1機能 = 1spec = 1ブランチ = 1 worktree、Conventional Commits、範囲外の作り込みなし |
 | 認証の範囲 | 合格 | 認証は管理者のみ。利用者はユーザー名と招待コードの入力のみで、パスワードを持たない(憲法 v2.0.0 の文言どおり) |
 
@@ -117,6 +117,9 @@ specs/001-admin-auth/
 ```text
 compose.yaml             # db、backend、frontend
 env.example              # 環境変数の見本
+
+scripts/
+└── exhibit-hotspot.ps1  # 展示と実機の確認で使う、ノートPCのモバイルホットスポットの操作と Wi-Fi の QR の作成
 
 backend/
 ├── pyproject.toml

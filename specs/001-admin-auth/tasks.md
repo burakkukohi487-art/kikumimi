@@ -393,3 +393,10 @@ spec では US1 と US2 がともに P1 である。US1 だけでは利用者の
 
 - [X] T121 [US3] `frontend/src/components/GroupSwitcher.tsx` を、T116 のプルダウンから、ボタンで開くモーダル(ネイティブの `<dialog>` と `showModal()`)の一覧から選ぶ形に改める。プルダウンでは長いグループ名が切れ、タッチ操作で選び間違えやすいためである。ボタンの横に今のグループ名を出し、一覧では今のグループに `aria-current="page"` と「(表示中)」を付ける。Esc、背景の押下、「閉じる」で閉じる。移動先は今と同じ画面(`/invites`、`/requests`、`/members` など)にする。`/admin/groups/[id]` に加えて、`invites`、`requests`、`members` の画面にも置く。所属が1つだけなら出さない。`frontend/e2e/isolation.spec.ts` で、モーダルから選んで移ること、3つの画面で同じ画面のまま移ること、Esc で閉じることを確かめる per FR-008、US3/AC2
 - [X] T122 [US4] `frontend/src/components/CopyButton.tsx` を作成し、`frontend/src/app/admin/groups/[id]/invites/page.tsx` の入口のリンク(利用者用、展示用(コード入り)、管理者用)とコード(利用者用、管理者用)の横に置く。手で選ぶと長いリンクの端が欠けたり、余分な空白が入ったりしやすいためである。Clipboard API は HTTPS か localhost でしか使えないので、展示会の LAN の HTTP では `textarea` と `execCommand("copy")` で代わりにコピーする。結果は `role="status"` で知らせる。コードがないときはボタンを出さない。`frontend/e2e/invites.spec.ts` で、5つのボタンでクリップボードに正しい値が入ることと、未発行のコードにボタンがないことを確かめる per US4/AC17、FR-039
+
+---
+
+## Phase 13: Convergence
+
+- [X] T123 外された、または抜けた管理者が開いたままのグループの画面で操作したとき、グループが見つからない表示にする。今は `EntryCodeActions`、`RemoveResidentButton`、`RemoveMemberButton`、`RoleButton`、`RequestActions` が 404 `not_found` を受け取ると、ボタンの横に「見つかりませんでした」と出すだけで、グループの画面が残る。404 を受け取ったら `router.refresh()` で画面を取得し直し、所属がなければ SSR の `notFound()` で 404 の画面にする(所属が残っていて、対象の利用者や申請だけがない場合は、取得し直した一覧がそのまま正しい表示になる)。`frontend/e2e/invites.spec.ts` の、メンバーを外す試験に、外されたメンバーが開いていた招待コードの画面でコードを再発行しようとすると 404 の画面になることを加える per エッジケース「外された、または抜けた管理者がグループの画面を開いていた場合」(partial)
+- [X] T124 `scripts/exhibit-hotspot.ps1` を設計の文書に位置づける。spec、plan、tasks のどこにもないまま追加されている。`specs/001-admin-auth/plan.md` の Project Structure に `scripts/`(展示と実機の確認で使う、ノートPCのモバイルホットスポットの操作)を加え、Technical Context の Constraints の「展示会の LAN 内の HTTP でも動く」に、会場の LAN としてノートPCのホットスポットを使うことを書く(docker compose の外で動くのは、Windows のホットスポットをコンテナから操作できないためと、憲法の技術スタックに合わせて理由を残す)。`specs/001-admin-auth/quickstart.md` の「前提」に、Wi-Fi の QR を作るためにホストの Node.js 22 と `frontend/` での `npm ci` が要ることを加える per plan: Constraints、Constitution 技術スタック(unrequested)
