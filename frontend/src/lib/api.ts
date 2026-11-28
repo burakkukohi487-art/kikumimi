@@ -32,6 +32,18 @@ export async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, code);
 }
 
+/**
+ * グループの画面での操作が 404 `not_found` になったかを返す。
+ *
+ * 画面を開いている間に、自分がグループから外されたか、操作の対象(利用者や申請など)が
+ * 他の管理者に処理されたときに起きる。ボタンの横に「見つかりませんでした」と出すだけでは
+ * どちらなのか分からないので、呼び出し側はこのとき画面を取得し直す。所属がなければ
+ * サーバーの描画が 404 の画面になり、対象だけがなければ一覧から消える。
+ */
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "not_found";
+}
+
 type Options = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;

@@ -537,6 +537,10 @@ test.describe("オーナー権限", () => {
     await registerAdmin(context);
     const group = await createGroup(context, "ひだまり");
     const member = await addMember(browser, context, group.id);
+    // 外される前から、メンバーが招待コードの画面を開いている
+    const openPage = await member.context.newPage();
+    await openPage.goto(`/admin/groups/${group.id}/invites`);
+    await expect(openPage.getByRole("heading", { name: "ひだまり", level: 1 })).toBeVisible();
 
     await page.goto(`/admin/groups/${group.id}/members`);
     const memberRow = page.getByRole("row", { name: new RegExp(member.email) });
@@ -550,6 +554,14 @@ test.describe("オーナー権限", () => {
     await memberRow.getByRole("button", { name: /グループから外す/ }).click();
     await accepted;
     await expect(page.getByRole("row", { name: new RegExp(member.email) })).toHaveCount(0);
+
+    // 開いたままの画面で操作すると、グループが見つからない画面になる
+    void answerNextDialog(openPage, true);
+    await section(openPage, "利用者用の入口")
+      .getByRole("button", { name: "コードを再発行する" })
+      .click();
+    await expect(openPage.getByRole("heading", { name: "ページが見つかりません" })).toBeVisible();
+    await expect(openPage.getByText("ひだまり")).toHaveCount(0);
 
     const memberPage = await member.context.newPage();
     const response = await memberPage.goto(`/admin/groups/${group.id}`);

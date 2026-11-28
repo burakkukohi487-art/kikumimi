@@ -17,7 +17,8 @@ type Props = {
  * 申請の承認と却下のボタン。
  *
  * ほかの管理者が先に処理していた場合は、その旨を伝えて一覧を取得し直す。
- * 先に行われた処理が有効だからである(FR-026)。
+ * 先に行われた処理が有効だからである(FR-026)。結果にかかわらず取得し直すので、
+ * 自分がグループから外されていた場合(404 `not_found`)も、グループが見つからない画面になる。
  */
 export function RequestActions({ basePath, subject }: Props) {
   const router = useRouter();
