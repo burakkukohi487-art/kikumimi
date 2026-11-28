@@ -121,9 +121,34 @@ def frozen_clock() -> Iterator[FrozenClock]:
     clock.set_override(None)
 
 
+# 試験が前提にする設定。コンテナの環境変数は、展示の手順で `.env` に
+# `DEVICE_TTL_MINUTES=30` などを入れることがあり、そのまま使うと結果が環境で変わるため、
+# 試験ごとにこの値から始める
+TEST_SETTINGS = {
+    "app_base_url": "http://localhost:3000",
+    "cookie_secure": False,
+    "device_ttl_minutes": None,
+}
+
+
+@pytest.fixture(autouse=True)
+def _default_settings() -> Iterator[None]:
+    """各試験を `TEST_SETTINGS` の設定で始め、試験の後で元に戻す。"""
+    current = get_settings()
+    saved = {key: getattr(current, key) for key in TEST_SETTINGS}
+    for key, value in TEST_SETTINGS.items():
+        setattr(current, key, value)
+    yield
+    for key, value in saved.items():
+        setattr(current, key, value)
+
+
 @pytest.fixture
-def settings() -> Iterator:
-    """設定を書き換える。試験の後で元に戻す。"""
+def settings(_default_settings: None) -> Iterator:
+    """設定を書き換える。試験の後で元に戻す。
+
+    `TEST_SETTINGS` を当てた後の値から書き換えるよう、`_default_settings` の後に作る。
+    """
     current = get_settings()
     saved = current.model_dump()
     yield current

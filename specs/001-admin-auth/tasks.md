@@ -400,3 +400,9 @@ spec では US1 と US2 がともに P1 である。US1 だけでは利用者の
 
 - [X] T123 外された、または抜けた管理者が開いたままのグループの画面で操作したとき、グループが見つからない表示にする。今は `EntryCodeActions`、`RemoveResidentButton`、`RemoveMemberButton`、`RoleButton`、`RequestActions` が 404 `not_found` を受け取ると、ボタンの横に「見つかりませんでした」と出すだけで、グループの画面が残る。404 を受け取ったら `router.refresh()` で画面を取得し直し、所属がなければ SSR の `notFound()` で 404 の画面にする(所属が残っていて、対象の利用者や申請だけがない場合は、取得し直した一覧がそのまま正しい表示になる)。`frontend/e2e/invites.spec.ts` の、メンバーを外す試験に、外されたメンバーが開いていた招待コードの画面でコードを再発行しようとすると 404 の画面になることを加える per エッジケース「外された、または抜けた管理者がグループの画面を開いていた場合」(partial)
 - [X] T124 `scripts/exhibit-hotspot.ps1` を設計の文書に位置づける。spec、plan、tasks のどこにもないまま追加されている。`specs/001-admin-auth/plan.md` の Project Structure に `scripts/`(展示と実機の確認で使う、ノートPCのモバイルホットスポットの操作)を加え、Technical Context の Constraints の「展示会の LAN 内の HTTP でも動く」に、会場の LAN としてノートPCのホットスポットを使うことを書く(docker compose の外で動くのは、Windows のホットスポットをコンテナから操作できないためと、憲法の技術スタックに合わせて理由を残す)。`specs/001-admin-auth/quickstart.md` の「前提」に、Wi-Fi の QR を作るためにホストの Node.js 22 と `frontend/` での `npm ci` が要ることを加える per plan: Constraints、Constitution 技術スタック(unrequested)
+
+---
+
+## Phase 14: Convergence
+
+- [X] T125 backend の試験を、コンテナの環境変数(`.env`)に左右されないようにする。今は `backend/tests/conftest.py` が `get_settings()` の値を環境変数から読んだまま使うので、quickstart の展示の手順で `.env` に `DEVICE_TTL_MINUTES=30` を設定すると、端末の有効期間がないことを前提にした `test_residents.py` の4件(`TestRegister` の2件、`TestTouch`、`TestNoDeviceTtl`)が失敗する。`conftest.py` に autouse の fixture を加え、各試験の前に `device_ttl_minutes` を `None`、`cookie_secure` を `False`、`app_base_url` を固定の値にして、試験の後で元に戻す(期間や URL を確かめる試験は、これまでどおり `settings` fixture で書き換える)。`DEVICE_TTL_MINUTES=30` と `APP_BASE_URL=http://192.168.137.1:3000` で起動したコンテナで `docker compose exec backend uv run pytest` がすべて成功することを確かめる per plan: テスト方針「試験の間で状態を共有しない」、quickstart「自動試験」(partial)
