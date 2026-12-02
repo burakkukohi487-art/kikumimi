@@ -135,6 +135,32 @@ test("却下されると、見分けのつく名前の入力を案内し、別�
   await scene.firstDevice.close();
 });
 
+test("別の管理者が先に処理した申請を押すと、すでに処理されたことを伝える", async ({
+  page,
+  browser,
+}) => {
+  const scene = await setupGroupWithResident(browser);
+  await enter(page, scene.entryPath, scene.name, scene.code);
+  await expect(page).toHaveURL(/\/pending$/);
+
+  const adminPage = await scene.admin.newPage();
+  await adminPage.goto(`/admin/groups/${scene.group.id}/requests`);
+  const requests = adminPage.getByRole("region", { name: "登録済みの名前での利用の申請" });
+  await expect(requests.getByRole("cell", { name: scene.name, exact: true })).toBeVisible();
+
+  // 画面を開いている間に、別の管理者が先に却下する
+  expect(await decideNameRequests(scene.admin, scene.group.id, "reject")).toBe(1);
+  await requests.getByRole("button", { name: `${scene.name}さんの申請を承認する` }).click();
+
+  // 行が黙って消えるのではなく、理由が読める。一瞬出て消えるのでは読めないので、
+  // 画面の通信が落ち着いた後も残っていることを確かめる
+  await expect(requests.getByRole("button", { name: /申請を承認する/ })).toHaveCount(0);
+  await adminPage.waitForLoadState("networkidle");
+  await expect(requests.getByRole("alert")).toHaveText("この申請はすでに処理されています");
+  await scene.admin.close();
+  await scene.firstDevice.close();
+});
+
 test("却下の案内は、却下されたグループの入口だけに出す", async ({ page, browser }) => {
   const scene = await setupGroupWithResident(browser);
   await enter(page, scene.entryPath, scene.name, scene.code);
