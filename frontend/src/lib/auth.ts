@@ -38,7 +38,9 @@ export function safeNext(next: string | null | undefined): string {
   try {
     const base = "http://kikumimi.invalid";
     const url = new URL(next, base);
-    if (url.origin !== base) {
+    // `/.//evil.example` のように、`.` や `..` を正規化した後で `//` から始まるものがある。
+    // 返すのは正規化した後のパスなので、確かめるのもその後の値にする
+    if (url.origin !== base || url.pathname.startsWith("//")) {
       return DEFAULT_NEXT;
     }
     return url.pathname + url.search + url.hash;

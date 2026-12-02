@@ -110,7 +110,14 @@ test("ログイン後に、開こうとした画面へ戻る", async ({ page, co
   await expect(page).toHaveURL(/\/admin\/groups\/new$/);
 });
 
-for (const next of ["//evil.example/", "https://evil.example/", "/\\evil.example"]) {
+// 後ろの2つは、`.` や `..` を正規化すると `//evil.example` になるもの
+for (const next of [
+  "//evil.example/",
+  "https://evil.example/",
+  "/\\evil.example",
+  "/.//evil.example/",
+  "/a/..//evil.example/",
+]) {
   test(`next に外部の URL (${next}) を渡しても外へ移動しない`, async ({ page, context }) => {
     const { email } = await registerAdmin(context);
     await context.clearCookies();
