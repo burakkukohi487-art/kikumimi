@@ -1,6 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { decideNameRequests, setupGroupWithResident, startResident, uniqueName } from "./helpers";
+import {
+  decideNameRequests,
+  newContext,
+  pathOf,
+  setupGroup,
+  setupGroupWithResident,
+  startResident,
+  uniqueName,
+} from "./helpers";
 
 /**
  * 同名の登録の確認と承認(US5)。
@@ -123,6 +131,29 @@ test("却下されると、見分けのつく名前の入力を案内し、別�
   await expect(page).toHaveURL(new RegExp(`${scene.entryPath}$`));
   await expect(page.getByLabel("おなまえ")).toBeVisible();
   await expect(page.getByText(REJECTED)).toHaveCount(0);
+  await scene.admin.close();
+  await scene.firstDevice.close();
+});
+
+test("却下の案内は、却下されたグループの入口だけに出す", async ({ page, browser }) => {
+  const scene = await setupGroupWithResident(browser);
+  await enter(page, scene.entryPath, scene.name, scene.code);
+  await expect(page).toHaveURL(/\/pending$/);
+  expect(await decideNameRequests(scene.admin, scene.group.id, "reject")).toBe(1);
+  await expect(page).toHaveURL(new RegExp(`${scene.entryPath}$`), AUTO_UPDATE);
+  await expect(page.getByText(REJECTED)).toBeVisible();
+
+  // 別のグループの入口では、却下されていないので案内を出さない
+  const other = await newContext(browser);
+  const { entries } = await setupGroup(other);
+  await page.goto(pathOf(entries.resident.url));
+  await expect(page.getByLabel("おなまえ")).toBeVisible();
+  await expect(page.getByText(REJECTED)).toHaveCount(0);
+
+  // 元のグループの入口に戻ると、案内はまだ出る
+  await page.goto(scene.entryPath);
+  await expect(page.getByText(REJECTED)).toBeVisible();
+  await other.close();
   await scene.admin.close();
   await scene.firstDevice.close();
 });

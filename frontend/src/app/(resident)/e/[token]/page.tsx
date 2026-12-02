@@ -51,10 +51,14 @@ export default async function ResidentEntryPage({
     );
   }
 
+  // 端末の却下は、最後に使った入口についてのものである。別のグループの入口では却下されて
+  // いないので、案内を出さない
+  const rejectedHere = device.state === "rejected" && device.entry_token === token;
+
   return (
     <main className="resident">
       <h1>はじめましょう</h1>
-      {device.state === "rejected" ? (
+      {rejectedHere ? (
         // 却下の案内。開き直しても、別の名前を送信するまで出し続ける(FR-028)。
         // 既存の利用者の情報は出さない(FR-030)
         <p className="resident-notice" role="status">
