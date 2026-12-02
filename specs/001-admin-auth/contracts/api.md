@@ -152,7 +152,7 @@ register と login は、利用者として利用中(登録済みまたは確認
 | メソッドとパス | 権限 | 成功 | 主なエラー |
 |---|---|---|---|
 | GET `/api/groups/{id}/name-requests` | 所属 | 200 `[{id, name, created_at}]`(未処理のみ) | |
-| POST `/api/groups/{id}/name-requests/{requestId}/approve` | 所属 | 200 | 409 `already_decided` |
+| POST `/api/groups/{id}/name-requests/{requestId}/approve` | 所属 | 200 | 409 `already_decided`、409 `device_expired`(申請した端末が有効期間を過ぎている。何も変えず、却下を促す) |
 | POST `/api/groups/{id}/name-requests/{requestId}/reject` | 所属 | 200 | 409 `already_decided` |
 
 ## 端末

@@ -329,14 +329,35 @@ class TestIsolation:
 
 
 class TestExpiredDevice:
-    def test_approving_an_expired_device_does_not_revive_it(
-        self, scene: Scene, settings, frozen_clock: FrozenClock
+    def test_approving_an_expired_device_is_refused_and_keeps_the_old_device(
+        self, scene: Scene, settings, frozen_clock: FrozenClock, db: Session
     ) -> None:
-        # 展示では端末に有効期間がある。期間を過ぎた端末の申請は、承認しても使えない
+        # 展示では端末に有効期間がある。期間を過ぎた端末の申請は、承認しても使えないうえ、
+        # 承認すると旧端末の登録が外れて、どの端末からも使えなくなる。承認を拒み、却下を促す
+        settings.device_ttl_minutes = None
+        old_device_id = db.scalar(select(Device.id).where(Device.resident_id.is_not(None)))
         settings.device_ttl_minutes = 30
         device = scene.apply()
         frozen_clock.advance(minutes=31)
+        request_id = scene.pending()[0]["id"]
 
         assert state(device) == {"state": "none"}
+        response = scene.decide(request_id, "approve")
+        assert response.status_code == 409
+        assert response.json() == {"error": {"code": "device_expired"}}
+        # 何も変えない。旧端末は使い続けられ、申請は却下できる
+        db.expire_all()
+        assert db.get(NameRequest, request_id).status == "pending"
+        assert db.get(Device, old_device_id).resident_id is not None
+        assert state(scene.old)["state"] == "registered"
+        assert scene.decide(request_id, "reject").status_code == 200
+
+    def test_approving_before_the_period_ends_still_works(
+        self, scene: Scene, settings, frozen_clock: FrozenClock
+    ) -> None:
+        settings.device_ttl_minutes = 30
+        device = scene.apply()
+        frozen_clock.advance(minutes=29)
+
         assert scene.decide(scene.pending()[0]["id"], "approve").status_code == 200
-        assert state(device) == {"state": "none"}
+        assert state(device)["state"] == "registered"

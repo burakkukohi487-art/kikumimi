@@ -210,7 +210,8 @@ def decide_name_request(
         approve: 承認なら True、却下なら False。
 
     Raises:
-        ApiError: 404 `not_found`(このグループの申請ではない)、409 `already_decided`。
+        ApiError: 404 `not_found`(このグループの申請ではない)、409 `already_decided`、
+            409 `device_expired`(承認しようとした申請の端末が、有効期間を過ぎている)。
     """
     request = db.scalar(
         select(NameRequest).where(NameRequest.id == request_id, NameRequest.group_id == group_id)
@@ -221,6 +222,15 @@ def decide_name_request(
 
     # 同じ利用者への別々の申請が同時に承認されても、端末の付け替えを1件ずつ行う(FR-020)
     db.execute(select(Resident.id).where(Resident.id == request.resident_id).with_for_update())
+
+    if approve and request.status == "pending":
+        expires_at = db.scalar(select(Device.expires_at).where(Device.id == request.device_id))
+        if expires_at is not None and expires_at <= clock.utcnow():
+            # 有効期間を過ぎた端末は、承認しても使えない(FR-019)。承認すると旧端末の登録まで
+            # 外れ、どの端末からもその利用者として使えなくなるので、何も変えずに拒む。
+            # 申請は確認待ちのまま残し、管理者に却下してもらう
+            db.rollback()
+            raise ApiError(409, errors.DEVICE_EXPIRED)
 
     # 最初の処理だけを有効にする(FR-026)。端末が先に取り下げていた場合も、ここで0件になる
     updated = db.execute(

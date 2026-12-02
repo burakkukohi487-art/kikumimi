@@ -19,6 +19,7 @@ DEVICE_BUSY = "device_busy"
 DEVICE_IN_USE = "device_in_use"
 ADMIN_LOGGED_IN = "admin_logged_in"
 ALREADY_DECIDED = "already_decided"
+DEVICE_EXPIRED = "device_expired"
 LAST_OWNER = "last_owner"
 
 
