@@ -22,6 +22,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    """初期のテーブルをすべて作る。"""
     op.create_table(
         "admins",
         sa.Column("id", sa.CHAR(length=36), nullable=False),
@@ -199,6 +200,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """初期のテーブルをすべて消す。外部キーで参照される側を後に消す。"""
     op.drop_table("name_requests")
     op.drop_table("devices")
     op.drop_table("residents")

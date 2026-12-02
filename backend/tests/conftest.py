@@ -54,6 +54,15 @@ TABLES = (
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    """試験を始める前に、接続先とハッシュの設定を確かめて整える。
+
+    試験は全テーブルを空にするので、名前が `_test` で終わる DB 以外では始めない。
+    パスワードのハッシュは計算量を下げる。本番の既定値では、管理者を何百人も作る試験が
+    遅くなるためである。確かめたいのはハッシュで保存することなので、計算量は問わない。
+
+    Args:
+        config: pytest の設定。
+    """
     database = make_url(TEST_DATABASE_URL).database if TEST_DATABASE_URL else ""
     if not database or not database.endswith("_test"):
         pytest.exit(
@@ -61,8 +70,6 @@ def pytest_configure(config: pytest.Config) -> None:
             "試験は全テーブルを空にするので、それ以外の DB では始めません。",
             returncode=2,
         )
-    # 本番の既定値のままでは1回のハッシュに時間がかかり、管理者を何百人も作る試験が遅くなる。
-    # 試験で確かめたいのはハッシュで保存することなので、計算量だけを下げる
     security._hasher = PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
     security._dummy_hash = security._hasher.hash("dummy")
 
@@ -72,12 +79,18 @@ TestSession = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def _override_get_db() -> Iterator[Session]:
+    """アプリの `get_db` の代わりに、試験用の DB の Session を返す。
+
+    Yields:
+        試験用の DB の Session。
+    """
     with TestSession() as session:
         yield session
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _migrated() -> None:
+    """試験用の DB にマイグレーションを当て、アプリの DB の接続先を差し替える。"""
     cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
     cfg.attributes["database_url"] = TEST_DATABASE_URL
     command.upgrade(cfg, "head")
@@ -86,6 +99,16 @@ def _migrated() -> None:
 
 @pytest.fixture(autouse=True)
 def _clean_tables(_migrated: None) -> Iterator[None]:
+    """試験ごとに全テーブルを空にする。
+
+    同時操作を別々の Session で確かめるので、トランザクションで包んで戻す方式は使わない。
+
+    Args:
+        _migrated: マイグレーションの後に行うための依存。
+
+    Yields:
+        なし。
+    """
     with engine.begin() as conn:
         conn.execute(text("SET FOREIGN_KEY_CHECKS = 0"))
         for table in TABLES:
@@ -105,10 +128,23 @@ class FrozenClock:
     """差し替えた現在時刻を進める。"""
 
     def __init__(self, start: datetime) -> None:
+        """現在時刻を `start` に固定する。
+
+        Args:
+            start: 固定する時刻。
+        """
         self.now = start
         clock.set_override(start)
 
     def advance(self, **delta: float) -> datetime:
+        """固定した現在時刻を進める。
+
+        Args:
+            **delta: `timedelta` に渡す進める量(例: `minutes=31`)。
+
+        Returns:
+            進めた後の時刻。
+        """
         self.now = self.now + timedelta(**delta)
         clock.set_override(self.now)
         return self.now
@@ -116,6 +152,11 @@ class FrozenClock:
 
 @pytest.fixture
 def frozen_clock() -> Iterator[FrozenClock]:
+    """現在時刻を固定する。試験の後で固定を外す。
+
+    Yields:
+        時刻を進めるための `FrozenClock`。
+    """
     clock.set_override(None)
     yield FrozenClock(clock.utcnow())
     clock.set_override(None)
@@ -162,6 +203,11 @@ def new_client() -> Iterator[Callable[[], TestClient]]:
     clients: list[TestClient] = []
 
     def make() -> TestClient:
+        """新しいクライアントを作る。
+
+        Returns:
+            Cookie を持たないクライアント。
+        """
         c = TestClient(app)
         clients.append(c)
         return c
@@ -173,11 +219,26 @@ def new_client() -> Iterator[Callable[[], TestClient]]:
 
 @pytest.fixture
 def client(new_client: Callable[[], TestClient]) -> TestClient:
+    """Cookie を持たないクライアントを1つ返す。
+
+    Args:
+        new_client: クライアントを作る関数。
+
+    Returns:
+        クライアント。
+    """
     return new_client()
 
 
 @dataclass
 class DeviceInfo:
+    """試験で作った端末と、その Cookie に入れるトークン。
+
+    Attributes:
+        device: 端末の行。
+        token: 端末の Cookie の値。DB にはハッシュだけを保存するので、ここで持つ。
+    """
+
     device: Device
     token: str
 
@@ -189,15 +250,31 @@ class Factory:
     """
 
     def __init__(self) -> None:
+        """連番を0から始める。"""
         self._seq = 0
 
     def _next(self) -> int:
+        """次の連番を返す。メールアドレスや名前を重ならないようにするため。
+
+        Returns:
+            1から始まる連番。
+        """
         self._seq += 1
         return self._seq
 
     def admin(
         self, email: str | None = None, password: str = PASSWORD, name: str | None = None
     ) -> Admin:
+        """管理者を作る。
+
+        Args:
+            email: メールアドレス。省略すると連番で作る。
+            password: パスワード。
+            name: 名前。省略すると連番で作る。
+
+        Returns:
+            作った管理者。
+        """
         n = self._next()
         with TestSession() as s:
             admin = Admin(
@@ -234,10 +311,26 @@ class Factory:
             return group
 
     def entry(self, group: CareGroup, kind: str = "resident") -> GroupEntry:
+        """グループの入口を返す。
+
+        Args:
+            group: グループ。
+            kind: 入口の種別。
+
+        Returns:
+            入口の行。
+        """
         with TestSession() as s:
             return s.query(GroupEntry).filter_by(group_id=group.id, kind=kind).one()
 
     def update_entry(self, group: CareGroup, kind: str = "resident", **values: object) -> None:
+        """入口の列を書き換える。期限切れや無効の状態を直接作るため。
+
+        Args:
+            group: グループ。
+            kind: 入口の種別。
+            **values: 書き換える列と値。
+        """
         with TestSession() as s:
             entry = s.query(GroupEntry).filter_by(group_id=group.id, kind=kind).one()
             for key, value in values.items():
@@ -259,6 +352,16 @@ class Factory:
         return self.entry(group, "admin")
 
     def membership(self, group: CareGroup, admin: Admin, role: str = "member") -> Membership:
+        """管理者をグループに所属させる。
+
+        Args:
+            group: グループ。
+            admin: 管理者。
+            role: 役割。
+
+        Returns:
+            作った所属。
+        """
         with TestSession() as s:
             m = Membership(group_id=group.id, admin_id=admin.id, role=role)
             s.add(m)
@@ -268,6 +371,16 @@ class Factory:
     def join_request(
         self, group: CareGroup, admin: Admin, status: str = "pending"
     ) -> JoinRequest:
+        """参加申請を作る。
+
+        Args:
+            group: 申請先のグループ。
+            admin: 申請する管理者。
+            status: 申請の状態。
+
+        Returns:
+            作った参加申請。
+        """
         with TestSession() as s:
             r = JoinRequest(group_id=group.id, admin_id=admin.id, status=status)
             s.add(r)
@@ -277,6 +390,17 @@ class Factory:
     def name_request(
         self, group: CareGroup, resident: Resident, device: "DeviceInfo", status: str = "pending"
     ) -> NameRequest:
+        """同名の申請を作る。
+
+        Args:
+            group: グループ。
+            resident: 申請の対象の利用者。
+            device: 申請した端末。
+            status: 申請の状態。
+
+        Returns:
+            作った同名の申請。
+        """
         with TestSession() as s:
             r = NameRequest(
                 group_id=group.id,
@@ -289,6 +413,15 @@ class Factory:
             return r
 
     def resident(self, group: CareGroup, name: str | None = None) -> Resident:
+        """利用者を作る。
+
+        Args:
+            group: 所属するグループ。
+            name: ユーザー名。省略すると連番で作る。
+
+        Returns:
+            作った利用者。
+        """
         with TestSession() as s:
             r = Resident(group_id=group.id, name=name or f"利用者{self._next()}")
             s.add(r)
@@ -301,6 +434,16 @@ class Factory:
         resident: Resident | None = None,
         expires_at: datetime | None = None,
     ) -> DeviceInfo:
+        """端末を作る。最後に使った入口は、グループの利用者用の入口にする。
+
+        Args:
+            group: グループ。
+            resident: 結びつける利用者。None なら未登録の端末。
+            expires_at: 端末の有効期限。None なら期限なし。
+
+        Returns:
+            端末とトークン。
+        """
         token = security.new_token()
         with TestSession() as s:
             entry = s.query(GroupEntry).filter_by(group_id=group.id, kind="resident").one()
@@ -330,10 +473,24 @@ class Factory:
         return client
 
     def use_device(self, client: TestClient, info: DeviceInfo) -> TestClient:
+        """クライアントに端末の Cookie を付ける。
+
+        Args:
+            client: クライアント。
+            info: 端末とトークン。
+
+        Returns:
+            Cookie を付けたクライアント。
+        """
         client.cookies.set(DEVICE_COOKIE, info.token)
         return client
 
 
 @pytest.fixture
 def factory() -> Factory:
+    """試験のデータを作る `Factory` を返す。
+
+    Returns:
+        新しい `Factory`。
+    """
     return Factory()
