@@ -17,19 +17,22 @@ type Props = {
  * 送らないためである(R11、憲法II)。
  */
 export function EntryQrCode({ value, label }: Props) {
-  const [src, setSrc] = useState<string | null>(null);
+  // 画像と、その画像を作った URL を組で持つ。再発行で URL が変わった直後に、新しい画像が
+  // できるまで古いコード入りの QR を出し続けると、その間に読み取った人の入力が
+  // 入力ミスとして数えられてしまう(R17)。今の URL から作った画像だけを表示する
+  const [qr, setQr] = useState<{ value: string; src: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     QRCode.toDataURL(value, { margin: 2, width: 220, errorCorrectionLevel: "M" })
-      .then((url) => {
+      .then((src) => {
         if (!cancelled) {
-          setSrc(url);
+          setQr({ value, src });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setSrc(null);
+          setQr(null);
         }
       });
     return () => {
@@ -38,6 +41,7 @@ export function EntryQrCode({ value, label }: Props) {
     };
   }, [value]);
 
+  const src = qr?.value === value ? qr.src : null;
   if (!src) {
     return <p className="admin-muted">QR コードを作成しています…</p>;
   }
