@@ -9,19 +9,24 @@
 
 const CHANNEL_NAME = "kikumimi-admin";
 
-/** 別のタブへ送る知らせ。中身は「確かめ直して」の合図だけで、アカウントの情報は載せない。 */
-type AccountMessage = { type: "changed" };
+/**
+ * 別のタブへ送る知らせ。中身は「確かめ直して」の合図と送ったタブの印だけで、
+ * アカウントの情報は載せない。
+ */
+type AccountMessage = { type: "changed"; from: string };
 
-// 自分のタブで起こした変化には反応しない。ログアウトしたタブがログイン画面へ移る途中で、
-// 理由付きのログイン画面へもう一度移されるのを防ぐため
-let changedHere = false;
+// このタブの印。自分のタブで起こした変化には反応しない。ログアウトしたタブがログイン画面へ
+// 移る途中で、理由付きのログイン画面へもう一度移されるのを防ぐため。
+// 「一度送ったら以後は無視する」形のフラグにすると、同じタブで2回目以降に起きた
+// ほかのタブの変化まで無視してしまうので、送り手で見分ける。
+// crypto.randomUUID は HTTPS か localhost でしか使えず、展示の LAN の HTTP では動かないので使わない
+const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 /** ログイン、登録、ログアウトの直後に呼び、ほかのタブへ知らせる。 */
 export function notifyAccountChanged(): void {
-  changedHere = true;
   try {
     const channel = new BroadcastChannel(CHANNEL_NAME);
-    channel.postMessage({ type: "changed" } satisfies AccountMessage);
+    channel.postMessage({ type: "changed", from: TAB_ID } satisfies AccountMessage);
     channel.close();
   } catch {
     // BroadcastChannel がないブラウザでも、タブに戻ったときの確認で気づける
@@ -42,7 +47,7 @@ export function listenAccountChanged(onChanged: () => void): () => void {
     return () => {};
   }
   channel.onmessage = (event: MessageEvent<AccountMessage>) => {
-    if (event.data?.type === "changed" && !changedHere) {
+    if (event.data?.type === "changed" && event.data.from !== TAB_ID) {
       onChanged();
     }
   };

@@ -185,6 +185,28 @@ test("別のタブでログアウトすると、操作しなくてもログイ�
   await expect(watching.getByText(group.name)).toHaveCount(0);
 });
 
+test("自分のタブでログアウトとログインをした後も、別のタブのログアウトに気づく", async ({
+  context,
+}) => {
+  const { email } = await registerAdmin(context);
+  const watching = await context.newPage();
+  await watching.goto("/admin");
+  // 同じタブの中で、読み込み直さずにログアウトしてログインし直す
+  await watching.getByRole("button", { name: "ログアウト" }).click();
+  await expect(watching).toHaveURL(/\/admin\/login$/);
+  await watching.getByLabel("メールアドレス").fill(email);
+  await watching.getByLabel("パスワード").fill(PASSWORD);
+  await watching.getByRole("button", { name: "ログイン" }).click();
+  await expect(watching).toHaveURL(/\/admin$/);
+
+  const other = await context.newPage();
+  await other.goto("/admin");
+  await other.getByRole("button", { name: "ログアウト" }).click();
+  await expect(other).toHaveURL(/\/admin\/login$/);
+
+  await expect(watching).toHaveURL(/\/admin\/login\?.*reason=logged_out/);
+});
+
 test("別のタブでアカウントを切り替えると、元のタブも切り替わり、通知が出る", async ({
   context,
 }) => {
