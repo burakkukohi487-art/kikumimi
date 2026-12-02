@@ -185,6 +185,22 @@ test("別のタブでログアウトすると、操作しなくてもログイ�
   await expect(watching.getByText(group.name)).toHaveCount(0);
 });
 
+test("ログインが切れた後にログアウトを押しても、エラーにならずログイン画面へ移る", async ({
+  page,
+  context,
+}) => {
+  await registerAdmin(context);
+  await page.goto("/admin");
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await context.clearCookies();
+
+  await page.getByRole("button", { name: "ログアウト" }).click();
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.getByRole("button", { name: "ログイン" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("自分のタブでログアウトとログインをした後も、別のタブのログアウトに気づく", async ({
   context,
 }) => {

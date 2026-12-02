@@ -33,15 +33,20 @@ export async function toApiError(response: Response): Promise<ApiError> {
 }
 
 /**
- * グループの画面での操作が 404 `not_found` になったかを返す。
+ * グループの画面での操作が、画面を開いた後の変化で失敗したかを返す。
  *
- * 画面を開いている間に、自分がグループから外されたか、操作の対象(利用者や申請など)が
- * 他の管理者に処理されたときに起きる。ボタンの横に「見つかりませんでした」と出すだけでは
- * どちらなのか分からないので、呼び出し側はこのとき画面を取得し直す。所属がなければ
- * サーバーの描画が 404 の画面になり、対象だけがなければ一覧から消える。
+ * - 404 `not_found`: 自分がグループから外されたか、操作の対象(利用者や申請など)が
+ *   他の管理者に処理された。
+ * - 403 `owner_required`: 別のタブや他のオーナーの操作で、自分のオーナー権限が取り消された。
+ *
+ * ボタンの横にエラーを出すだけでは、古い表示のまま同じ操作をくり返させてしまうので、
+ * 呼び出し側はこのとき画面を取得し直す。所属がなければサーバーの描画が 404 の画面になり、
+ * 対象だけがなければ一覧から消え、権限がなければオーナー用のボタンが消える。
  */
-export function isNotFound(error: unknown): boolean {
-  return error instanceof ApiError && error.code === "not_found";
+export function isStaleView(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.code === "not_found" || error.code === "owner_required")
+  );
 }
 
 type Options = {

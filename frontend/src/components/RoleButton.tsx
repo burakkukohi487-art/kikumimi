@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { api, ApiError, isNotFound } from "@/lib/api";
+import { api, ApiError, isStaleView } from "@/lib/api";
 import { adminMessage } from "@/lib/messages";
 import type { Role } from "@/lib/types";
 
@@ -38,7 +38,7 @@ export function RoleButton({ groupId, adminId, email, role }: Props) {
       router.refresh();
     } catch (e) {
       setError(adminMessage(e instanceof ApiError ? e.code : "unknown_error"));
-      if (isNotFound(e)) {
+      if (isStaleView(e)) {
         router.refresh();
       }
     } finally {

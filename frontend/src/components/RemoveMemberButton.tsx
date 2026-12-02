@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { api, ApiError, isNotFound } from "@/lib/api";
+import { api, ApiError, isStaleView } from "@/lib/api";
 import { adminMessage } from "@/lib/messages";
 
 type Props = {
@@ -48,7 +48,7 @@ export function RemoveMemberButton({ groupId, groupName, target }: Props) {
     } catch (e) {
       setError(adminMessage(e instanceof ApiError ? e.code : "unknown_error"));
       setSubmitting(false);
-      if (isNotFound(e)) {
+      if (isStaleView(e)) {
         router.refresh();
       }
     }

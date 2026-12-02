@@ -14,7 +14,11 @@ export function LogoutButton() {
   async function onClick() {
     setSubmitting(true);
     try {
-      await api("/api/auth/logout", { method: "POST" });
+      // ログインがすでに切れていても(401)、このあとログイン画面へ移るので、
+      // api() の「期限切れ」のログイン画面への移動とは競わせない
+      await api("/api/auth/logout", { method: "POST", redirectOnUnauthenticated: false });
+    } catch {
+      // ログアウトに失敗しても、ログイン画面へ移ればよい。もう一度ログインすれば元に戻る
     } finally {
       // 開いたままのほかのタブにも、ログアウトしたことを知らせる
       notifyAccountChanged();

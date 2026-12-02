@@ -600,6 +600,38 @@ test.describe("オーナー権限", () => {
     await member.context.close();
   });
 
+  test("開いている間にオーナー権限を取り消されたら、次の操作でオーナー用のボタンが消える", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const { email: ownerEmail } = await registerAdmin(context);
+    const group = await createGroup(context);
+    const member = await addMember(browser, context, group.id);
+    const members = (await (
+      await context.request.get(`/api/groups/${group.id}/members`)
+    ).json()) as { admin_id: string; email: string }[];
+    const idOf = (email: string) => members.find((m) => m.email === email)!.admin_id;
+    const rolePath = (email: string) => `/api/groups/${group.id}/members/${idOf(email)}/role`;
+    expect(
+      (await context.request.put(rolePath(member.email), { data: { role: "owner" } })).status(),
+    ).toBe(200);
+
+    await page.goto(`/admin/groups/${group.id}/members`);
+    const memberRow = page.getByRole("row", { name: new RegExp(member.email) });
+    await expect(memberRow.getByRole("button", { name: /オーナー権限を取り消す/ })).toBeVisible();
+
+    // 画面を開いている間に、もう1人のオーナーが自分の権限を取り消す
+    expect(
+      (await member.context.request.put(rolePath(ownerEmail), { data: { role: "member" } })).status(),
+    ).toBe(200);
+    await member.context.close();
+
+    await memberRow.getByRole("button", { name: /オーナー権限を取り消す/ }).click();
+    await expect(page.getByRole("button", { name: /オーナー/ })).toHaveCount(0);
+    await expect(page.getByRole("row", { name: /\(自分\)/ })).toContainText("メンバー");
+  });
+
   test("オーナーが2名いれば、自分の権限を取り消せる", async ({ page, context, browser }) => {
     await registerAdmin(context);
     const group = await createGroup(context);
