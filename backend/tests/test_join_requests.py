@@ -8,8 +8,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.errors import ApiError
 from app.models import Admin, CareGroup, GroupEntry, JoinRequest, Membership
-from tests.conftest import Factory, FrozenClock
+from app.services.requests import decide_join_request
+from tests.conftest import Factory, FrozenClock, TestSession
 
 CODE = "adm123"
 
@@ -303,6 +305,44 @@ class TestDecide:
         self, scene: Scene, applicant: TestClient, factory: Factory
     ) -> None:
         factory.join_request(scene.group, factory.admin(), status="rejected")
+class TestDecideAfterLosingOwnership:
+    """権限の確認(依存)を通った後に、オーナーでなくなった管理者の処理。
+
+    API では、依存の確認とサービスの処理の間に権限が変わる瞬間を作れないので、
+    依存を通った後の状態として、サービスを直接呼ぶ。
+    """
+
+    @pytest.mark.parametrize("approve", [True, False])
+    def test_demoted_owner_cannot_decide(
+        self, scene: Scene, applicant: TestClient, factory: Factory, approve: bool
+    ) -> None:
+        join(applicant, scene.entry)
+        request_id = pending_id(scene)
+        demoted = factory.admin()
+        factory.membership(scene.group, demoted, role="member")
+
+        with TestSession() as session:
+            with pytest.raises(ApiError) as raised:
+                decide_join_request(
+                    session, scene.group.id, request_id, demoted, approve=approve
+                )
+        assert (raised.value.status, raised.value.code) == (403, "owner_required")
+        # 申請は確認待ちのまま残り、申請者は所属しない
+        assert pending_id(scene) == request_id
+
+    def test_removed_owner_cannot_decide(
+        self, scene: Scene, applicant: TestClient, factory: Factory
+    ) -> None:
+        join(applicant, scene.entry)
+        request_id = pending_id(scene)
+        removed = factory.admin()
+
+        with TestSession() as session:
+            with pytest.raises(ApiError) as raised:
+                decide_join_request(session, scene.group.id, request_id, removed, approve=True)
+        assert (raised.value.status, raised.value.code) == (403, "owner_required")
+
+
         factory.join_request(scene.group, factory.admin(), status="approved")
         join(applicant, scene.entry)
 

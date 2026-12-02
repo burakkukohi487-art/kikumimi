@@ -60,13 +60,15 @@ def issue_resident_code(member: CurrentMembership, db: Db) -> ResidentEntryOut:
 
     メンバーも行える。利用者の登録は日々の業務で、オーナーがいないと進まないのでは困るためである。
     """
-    return resident_entry_view(issue_code(db, member.group_id, "resident"))
+    entry = issue_code(db, member.group_id, "resident", actor_id=member.admin_id)
+    return resident_entry_view(entry)
 
 
 @router.post("/api/groups/{group_id}/entries/resident/disable")
 def disable_resident_code(member: CurrentMembership, db: Db) -> ResidentEntryOut:
     """利用者用のコードを無効にする(FR-016)。"""
-    return resident_entry_view(disable_code(db, member.group_id, "resident"))
+    entry = disable_code(db, member.group_id, "resident", actor_id=member.admin_id)
+    return resident_entry_view(entry)
 
 
 @router.post("/api/groups/{group_id}/entries/admin/issue")
@@ -75,13 +77,13 @@ def issue_admin_code(owner: OwnerMembership, db: Db) -> AdminEntryOut:
 
     管理者を増やすことは利用者の情報を見られる人を増やすことなので、オーナーに限る(FR-041)。
     """
-    return admin_entry_view(issue_code(db, owner.group_id, "admin"))
+    return admin_entry_view(issue_code(db, owner.group_id, "admin", actor_id=owner.admin_id))
 
 
 @router.post("/api/groups/{group_id}/entries/admin/disable")
 def disable_admin_code(owner: OwnerMembership, db: Db) -> AdminEntryOut:
     """管理者用のコードを無効にする(FR-016)。"""
-    return admin_entry_view(disable_code(db, owner.group_id, "admin"))
+    return admin_entry_view(disable_code(db, owner.group_id, "admin", actor_id=owner.admin_id))
 
 
 @router.get("/api/entries/{token}/join", response_model_exclude_none=True)

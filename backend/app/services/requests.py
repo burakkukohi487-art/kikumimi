@@ -22,6 +22,7 @@ from app.schemas import (
     NotificationsOut,
 )
 from app.services.entries import check_code, lock_entry
+from app.services.ownership import lock_and_require_owner
 
 
 def device_state(db: Session, device: Device | None) -> DeviceStateOut:
@@ -159,8 +160,12 @@ def decide_join_request(
         approve: 承認なら True、却下なら False。
 
     Raises:
-        ApiError: 404 `not_found`(このグループの申請ではない)、409 `already_decided`。
+        ApiError: 403 `owner_required`(権限の確認の後で、オーナーでなくなった)、
+            404 `not_found`(このグループの申請ではない)、409 `already_decided`。
     """
+    # 承認は管理者を増やす操作なので、オーナーにだけ許す(FR-041)。権限の依存はロックなしで
+    # 読むので、その直後に権限を取り消されても進まないよう、ロックの後に確かめ直す
+    lock_and_require_owner(db, group_id, decided_by.id)
     updated = db.execute(
         update(JoinRequest)
         .where(

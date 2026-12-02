@@ -24,6 +24,7 @@ from app.errors import ApiError
 from app.models import Device, EntryKind, GroupEntry, NameRequest, Resident
 from app.schemas import AdminEntryOut, EntryStatus, ResidentEntryOut
 from app.security import hash_token, new_code, new_entry_token, new_token
+from app.services.ownership import lock_and_require_owner
 
 # 36の6乗(約22億)通りなので重複はほぼ起きないが、起きても作り直せるよう余裕を持たせる
 _CODE_RETRIES = 10
@@ -198,7 +199,31 @@ def _lock_group_entry(db: Session, group_id: str, kind: EntryKind) -> GroupEntry
     ).one()
 
 
-def issue_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
+def _require_owner_for_admin_entry(
+    db: Session, group_id: str, kind: EntryKind, actor_id: str
+) -> None:
+    """管理者用のコードの操作なら、グループをロックして今もオーナーかを確かめる。
+
+    管理者用のコードを配ることは管理者を増やすことにつながるので、オーナーにだけ許す
+    (FR-041)。権限の依存はロックなしで読むので、その直後に権限を取り消されても
+    進まないよう、ロックの後に確かめ直す。利用者用のコードは、メンバーも操作できる。
+    グループのロックは入口のロックより先に取る。ほかの処理と同じ順にして、
+    互いのロックを待ち合わないようにするためである。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+        kind: 入口の種別。
+        actor_id: 操作する管理者の ID。
+
+    Raises:
+        ApiError: 403 `owner_required`。
+    """
+    if kind == "admin":
+        lock_and_require_owner(db, group_id, actor_id)
+
+
+def issue_code(db: Session, group_id: str, kind: EntryKind, *, actor_id: str) -> GroupEntry:
     """入口のコードを発行する。すでにあれば置き換える(FR-011、FR-014、FR-015)。
 
     行を上書きするので、それまでのコードは同時に使えなくなる。入力ミスの回数と
@@ -209,10 +234,16 @@ def issue_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
         db: DB の Session。
         group_id: グループの ID。
         kind: 入口の種別。
+        actor_id: 操作する管理者の ID。管理者用のコードでは、今もオーナーかを確かめる。
 
     Returns:
         新しいコードを持つ入口。
+
+    Raises:
+        ApiError: 403 `owner_required`(管理者用のコードで、権限の確認の後にオーナーで
+            なくなった)。
     """
+    _require_owner_for_admin_entry(db, group_id, kind, actor_id)
     entry = _lock_group_entry(db, group_id, kind)
     now = clock.utcnow()
     assign_new_code(db, entry)
@@ -225,7 +256,7 @@ def issue_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
     return entry
 
 
-def disable_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
+def disable_code(db: Session, group_id: str, kind: EntryKind, *, actor_id: str) -> GroupEntry:
     """入口のコードを無効にする(FR-016)。
 
     すでにコードがない入口では何も変えない。入力ミスで無効になった入口を手動の無効化で
@@ -235,10 +266,16 @@ def disable_code(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
         db: DB の Session。
         group_id: グループの ID。
         kind: 入口の種別。
+        actor_id: 操作する管理者の ID。管理者用のコードでは、今もオーナーかを確かめる。
 
     Returns:
         無効にした入口。
+
+    Raises:
+        ApiError: 403 `owner_required`(管理者用のコードで、権限の確認の後にオーナーで
+            なくなった)。
     """
+    _require_owner_for_admin_entry(db, group_id, kind, actor_id)
     entry = _lock_group_entry(db, group_id, kind)
     if entry.code is not None:
         entry.code = None

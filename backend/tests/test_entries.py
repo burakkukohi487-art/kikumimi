@@ -8,7 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app.errors import ApiError
 from app.models import Admin, CareGroup, GroupEntry, Membership
+from app.services.entries import disable_code, issue_code
 from tests.conftest import Factory, FrozenClock, TestSession
 
 WRONG = "zzzzzz"
@@ -474,6 +476,20 @@ class TestAdminCode:
             assert response.status_code == 403
             assert response.json() == {"error": {"code": "owner_required"}}
         assert factory.entry(group, "admin").code is None
+
+    @pytest.mark.parametrize("action", [issue_code, disable_code])
+    def test_admin_who_lost_ownership_cannot_change_the_admin_code(
+        self, factory: Factory, group: CareGroup, action: Callable
+    ) -> None:
+        # 権限の確認(依存)を通った直後にオーナーでなくなった場合を、サービスを直接呼んで再現する
+        factory.issue_admin_code(group, "adm123")
+        demoted = factory.admin()
+        factory.membership(group, demoted, role="member")
+        with TestSession() as session:
+            with pytest.raises(ApiError) as raised:
+                action(session, group.id, "admin", actor_id=demoted.id)
+        assert (raised.value.status, raised.value.code) == (403, "owner_required")
+        assert factory.entry(group, "admin").code == "adm123"
 
     def test_codes_are_unique_across_entries(
         self, owner_client: TestClient, factory: Factory, group: CareGroup

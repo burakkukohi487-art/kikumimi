@@ -7,6 +7,7 @@ from app import errors
 from app.errors import ApiError
 from app.models import Admin, CareGroup, Membership, Role
 from app.services.entries import create_entries
+from app.services.ownership import current_membership, lock_group
 
 
 def create_group(db: Session, admin: Admin, name: str) -> CareGroup:
@@ -32,40 +33,8 @@ def create_group(db: Session, admin: Admin, name: str) -> CareGroup:
     return group
 
 
-def _lock_group(db: Session, group_id: str) -> None:
-    """グループの行をロックする。
-
-    オーナーの人数を数える操作(役割の変更、除外、脱退)を、グループごとに1件ずつ行う。
-
-    Args:
-        db: DB の Session。
-        group_id: グループの ID。
-    """
-    db.execute(select(CareGroup.id).where(CareGroup.id == group_id).with_for_update())
-
-
-def _current(db: Session, group_id: str, admin_id: str) -> Membership | None:
-    """所属を、ロックの後の最新の値で読み直す。
-
-    権限の確認で先に読んだ値のままだと、ロックを待つ間の変化を見落とすためである。
-
-    Args:
-        db: DB の Session。
-        group_id: グループの ID。
-        admin_id: 管理者の ID。
-
-    Returns:
-        所属。所属していなければ None。
-    """
-    return db.scalar(
-        select(Membership)
-        .where(Membership.group_id == group_id, Membership.admin_id == admin_id)
-        .execution_options(populate_existing=True)
-    )
-
-
 def _owner_count(db: Session, group_id: str) -> int:
-    """グループのオーナーの人数を数える。`_lock_group` の後に呼ぶ。
+    """グループのオーナーの人数を数える。`lock_group` の後に呼ぶ。
 
     Args:
         db: DB の Session。
@@ -101,14 +70,14 @@ def remove_member(
         ApiError: 403 `owner_required`(他の管理者を外そうとしたがオーナーではない)、
             404 `not_found`(対象が所属していない)、409 `last_owner`。
     """
-    _lock_group(db, group_id)
-    requester = _current(db, group_id, requester_id)
+    lock_group(db, group_id)
+    requester = current_membership(db, group_id, requester_id)
     if requester is None:
         # ロックを待つ間に、自分が外されていた
         raise ApiError(404, errors.NOT_FOUND)
     if target_admin_id != requester_id and requester.role != "owner":
         raise ApiError(403, errors.OWNER_REQUIRED)
-    target = _current(db, group_id, target_admin_id)
+    target = current_membership(db, group_id, target_admin_id)
     if target is None:
         raise ApiError(404, errors.NOT_FOUND)
     if target.role == "owner" and _owner_count(db, group_id) <= 1:
@@ -137,11 +106,11 @@ def change_role(
         ApiError: 403 `owner_required`(ロックを待つ間に操作者がオーナーでなくなった)、
             404 `not_found`(対象が所属していない)、409 `last_owner`。
     """
-    _lock_group(db, group_id)
-    requester = _current(db, group_id, requester_id)
+    lock_group(db, group_id)
+    requester = current_membership(db, group_id, requester_id)
     if requester is None or requester.role != "owner":
         raise ApiError(403, errors.OWNER_REQUIRED)
-    target = _current(db, group_id, target_admin_id)
+    target = current_membership(db, group_id, target_admin_id)
     if target is None:
         raise ApiError(404, errors.NOT_FOUND)
 
