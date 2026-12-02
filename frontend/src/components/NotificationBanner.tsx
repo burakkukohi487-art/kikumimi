@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { api } from "@/lib/api";
+import { api, isStaleView } from "@/lib/api";
 import type { Notifications, Role } from "@/lib/types";
 
 // 管理画面を開いたままでも、申請や無効化に気づけるようにする(R9)
@@ -22,6 +23,7 @@ type Props = {
  * 通知は API が毎回導出するので、処理や再発行が済めば次の取得で消える。
  */
 export function NotificationBanner({ groupId, role, initial }: Props) {
+  const router = useRouter();
   // 画面を取得し直したときは、親が key を変えて作り直すので、ここでは initial を追わない
   const [notifications, setNotifications] = useState(initial);
 
@@ -29,11 +31,17 @@ export function NotificationBanner({ groupId, role, initial }: Props) {
     const timer = setInterval(() => {
       api<Notifications>(`/api/groups/${encodeURIComponent(groupId)}/notifications`)
         .then(setNotifications)
-        // 一時的な失敗では表示を変えない。次の取得でもう一度試す
-        .catch(() => {});
+        .catch((error: unknown) => {
+          // グループから外された(404)ときは、古い通知とグループへのリンクを出し続けないよう、
+          // 画面を取得し直して、グループが見つからない画面にする
+          if (isStaleView(error)) {
+            router.refresh();
+          }
+          // 一時的な失敗では表示を変えない。次の取得でもう一度試す
+        });
     }, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [groupId]);
+  }, [groupId, router]);
 
   const base = `/admin/groups/${groupId}`;
   const { pending_join_requests, pending_name_requests, disabled_entries } = notifications;
