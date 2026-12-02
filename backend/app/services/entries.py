@@ -178,7 +178,18 @@ ADMIN_CODE_TTL = timedelta(minutes=30)
 
 
 def _lock_group_entry(db: Session, group_id: str, kind: EntryKind) -> GroupEntry:
-    """グループの入口の行をロックして返す。発行や無効化と、入口からの入力を直列にするため。"""
+    """グループの入口の行をロックして返す。
+
+    発行や無効化と、入口からの入力を直列にするため。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+        kind: 入口の種別。
+
+    Returns:
+        ロックした入口。トランザクションが終わるまでロックを保つ。
+    """
     return db.scalars(
         select(GroupEntry)
         .where(GroupEntry.group_id == group_id, GroupEntry.kind == kind)
@@ -324,6 +335,13 @@ def _lock_device(db: Session, token: str | None) -> Device | None:
 
     入口のロックだけでは、同じ端末が別々のグループの入口へ同時に送信したときに
     重複を防げないので、端末の行もロックする。
+
+    Args:
+        db: DB の Session。
+        token: 端末の Cookie の値。なければ None。
+
+    Returns:
+        ロックした端末。Cookie がない、一致しない、または有効期間を過ぎた場合は None。
     """
     if not token:
         return None
