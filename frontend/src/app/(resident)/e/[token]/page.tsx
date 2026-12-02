@@ -63,11 +63,7 @@ export default async function ResidentEntryPage({
       ) : (
         <p>おなまえと、職員さんに教えてもらったコードを入れてください。</p>
       )}
-      <ResidentEntryForm
-        token={token}
-        initialCode={initialCode}
-        rejected={device.state === "rejected"}
-      />
+      <ResidentEntryForm token={token} initialCode={initialCode} />
     </main>
   );
 }

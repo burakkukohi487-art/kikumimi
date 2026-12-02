@@ -93,6 +93,16 @@ test("却下されると、見分けのつく名前の入力を案内し、別�
   await expect(page).toHaveURL(new RegExp(`${scene.entryPath}$`));
   await expect(page.getByText(REJECTED)).toBeVisible();
 
+  // 別の名前を送っても、コードを間違えて始められなかったときは、案内を消さない(FR-028)
+  await page.getByLabel("おなまえ").fill(uniqueName("はなこ"));
+  await page.getByLabel("コード").fill("zzzzzz");
+  await page.getByRole("button", { name: "はじめる" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText(
+    "コードをもう一度確かめてみましょう",
+  );
+  await page.reload();
+  await expect(page.getByText(REJECTED)).toBeVisible();
+
   // 別の名前では、確認なしで始められる
   const another = uniqueName("はなこ");
   await page.getByLabel("おなまえ").fill(another);

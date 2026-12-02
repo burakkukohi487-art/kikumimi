@@ -179,4 +179,4 @@ register と login は、利用者として利用中(登録済みまたは確認
 
 端末の有効期間(`DEVICE_TTL_MINUTES`)を過ぎた端末は、`GET /api/device` で `none` を返し、権限が「端末」の API では 401 `device_not_found` を返す。
 
-`acknowledge` は、却下された端末が別の名前を送信する直前に、画面から呼ぶ。案内を開き直しても消さないためである。`withdraw`、`switch`、`acknowledge` は、対象がなくても 200 を返す。
+却下の案内は、端末が別の名前でコードの照合を通り、新しく登録または申請したときに、`POST /api/entries/{token}/resident` の中で確認済みにする。画面は送信の前に `acknowledge` を呼ばない。先に確認済みにすると、コードの誤りなどで始められなかったときにも案内が消え、開き直しても戻らないためである(FR-028)。`acknowledge` は、案内を明示的に確認済みにするための API として残す。`withdraw`、`switch`、`acknowledge` は、対象がなくても 200 を返す。

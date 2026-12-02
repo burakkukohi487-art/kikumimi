@@ -12,8 +12,6 @@ type Props = {
   token: string;
   /** 展示用のコード入りの入口(`?code=`)から開いたときの、入力済みにするコード。 */
   initialCode?: string;
-  /** 同名の申請を却下された端末か。送信の前に、却下の案内を確認済みにする。 */
-  rejected?: boolean;
 };
 
 type StartResult = { state: "registered" | "pending" };
@@ -22,8 +20,12 @@ type StartResult = { state: "registered" | "pending" };
  * 利用開始の入力フォーム。入力欄はユーザー名とコードの2つだけにする(FR-022)。
  *
  * エラーになっても入力した値は消さない。高齢の利用者に、同じ入力をくり返させないためである。
+ *
+ * 同名の申請を却下された端末でも、送信の前に却下を確認済みにはしない。backend が、コードの
+ * 照合を通って新しく登録や申請をするときに確認済みにする。先に確認済みにすると、コードの誤りで
+ * 始められなかったときにも案内が消え、開き直しても戻らなくなるためである(FR-028)。
  */
-export function ResidentEntryForm({ token, initialCode = "", rejected = false }: Props) {
+export function ResidentEntryForm({ token, initialCode = "" }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
   // コード入りの入口でも、照合は手で入力した場合と同じにする(R17)。入力済みにするだけである
@@ -61,11 +63,6 @@ export function ResidentEntryForm({ token, initialCode = "", rejected = false }:
     setSubmitting(true);
     setError(null);
     try {
-      if (rejected) {
-        // 却下の案内は、別の名前を送信するこの時点で確認済みにする。却下の時点で消すと、
-        // 読む前に画面を開き直しただけで案内がなくなってしまう。失敗しても送信は続ける
-        await api("/api/device/acknowledge", { method: "POST" }).catch(() => {});
-      }
       const result = await api<StartResult>(`/api/entries/${encodeURIComponent(token)}/resident`, {
         body: { name, code: trimmedCode },
       });
