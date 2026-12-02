@@ -23,7 +23,14 @@ export function AccountWatcher({ adminId }: Props) {
   useEffect(() => {
     let leaving = false;
 
-    async function verify() {
+    /**
+     * 今のログインを確かめ直す。
+     *
+     * @param reason ログインが切れていたときに、ログイン画面に出す理由。別のタブからの
+     *   知らせで確かめたなら `logged_out`、タブに戻ったときに確かめたなら `session_expired`。
+     *   後者は7日の期限が切れただけのこともあり、「別のタブでログアウトされた」とは言えない。
+     */
+    async function verify(reason: "logged_out" | "session_expired") {
       if (leaving) {
         return;
       }
@@ -35,7 +42,7 @@ export function AccountWatcher({ adminId }: Props) {
           leaving = true;
           // 表示済みのデータを残さないよう、操作を待たずにログイン画面へ移る
           window.location.replace(
-            loginPath(window.location.pathname + window.location.search, "logged_out"),
+            loginPath(window.location.pathname + window.location.search, reason),
           );
         }
         // 通信の一時的な失敗では何もしない。次の機会にもう一度確かめる
@@ -50,11 +57,11 @@ export function AccountWatcher({ adminId }: Props) {
 
     function onVisible() {
       if (document.visibilityState === "visible") {
-        void verify();
+        void verify("session_expired");
       }
     }
 
-    const stopListening = listenAccountChanged(() => void verify());
+    const stopListening = listenAccountChanged(() => void verify("logged_out"));
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     return () => {

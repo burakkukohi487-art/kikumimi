@@ -247,6 +247,22 @@ test("ログインが切れた後にログアウトを押しても、エラー�
   expect(errors).toEqual([]);
 });
 
+test("タブに戻ったときにログインが切れていたら、期限切れとして案内する", async ({
+  page,
+  context,
+}) => {
+  await registerAdmin(context);
+  await page.goto("/admin");
+  // 別のタブのログアウトではなく、ログインの期限が切れた(Cookie がなくなった)状態にする
+  await context.clearCookies();
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+  await expect(page).toHaveURL(/\/admin\/login\?.*reason=session_expired/);
+  await expect(page.getByRole("status")).toHaveText(
+    "ログインの有効期限が切れたか、別の画面でログアウトされました。もう一度ログインしてください",
+  );
+});
+
 test("自分のタブでログアウトとログインをした後も、別のタブのログアウトに気づく", async ({
   context,
 }) => {
