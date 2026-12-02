@@ -33,12 +33,30 @@ def create_group(db: Session, admin: Admin, name: str) -> CareGroup:
 
 
 def _lock_group(db: Session, group_id: str) -> None:
-    # オーナーの人数を数える操作(役割の変更、除外、脱退)を、グループごとに1件ずつ行う
+    """グループの行をロックする。
+
+    オーナーの人数を数える操作(役割の変更、除外、脱退)を、グループごとに1件ずつ行う。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+    """
     db.execute(select(CareGroup.id).where(CareGroup.id == group_id).with_for_update())
 
 
 def _current(db: Session, group_id: str, admin_id: str) -> Membership | None:
-    # 権限の確認で先に読んだ値ではなく、ロックの後の最新の値で判定する
+    """所属を、ロックの後の最新の値で読み直す。
+
+    権限の確認で先に読んだ値のままだと、ロックを待つ間の変化を見落とすためである。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+        admin_id: 管理者の ID。
+
+    Returns:
+        所属。所属していなければ None。
+    """
     return db.scalar(
         select(Membership)
         .where(Membership.group_id == group_id, Membership.admin_id == admin_id)
@@ -47,6 +65,15 @@ def _current(db: Session, group_id: str, admin_id: str) -> Membership | None:
 
 
 def _owner_count(db: Session, group_id: str) -> int:
+    """グループのオーナーの人数を数える。`_lock_group` の後に呼ぶ。
+
+    Args:
+        db: DB の Session。
+        group_id: グループの ID。
+
+    Returns:
+        オーナーの人数。
+    """
     return db.scalar(
         select(func.count())
         .select_from(Membership)

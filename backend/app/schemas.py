@@ -11,7 +11,16 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, Pla
 
 
 def _utc_iso(value: datetime) -> str:
-    # DB の日時はタイムゾーンを持たない UTC なので、ブラウザが現地時刻と取り違えないよう Z を付ける
+    """日時を、UTC であることが分かる ISO 8601 の文字列にする。
+
+    DB の日時はタイムゾーンを持たない UTC なので、ブラウザが現地時刻と取り違えないよう Z を付ける。
+
+    Args:
+        value: タイムゾーンなしの UTC の日時。
+
+    Returns:
+        末尾が `Z` の ISO 8601 の文字列。
+    """
     return value.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
 
 
@@ -19,7 +28,19 @@ UtcDatetime = Annotated[datetime, PlainSerializer(_utc_iso, return_type=str)]
 
 
 def _normalize_email(value: str) -> str:
-    # 大文字と小文字だけが違うメールアドレスを別人として登録させない(FR-002)
+    """メールアドレスを小文字にそろえ、長さを確かめる。
+
+    大文字と小文字だけが違うメールアドレスを別人として登録させない(FR-002)。
+
+    Args:
+        value: EmailStr で検証済みのメールアドレス。
+
+    Returns:
+        小文字にしたメールアドレス。
+
+    Raises:
+        ValueError: 254文字を超える場合。
+    """
     value = value.lower()
     if len(value) > 254:
         raise ValueError("メールアドレスは254文字以内")
@@ -27,6 +48,17 @@ def _normalize_email(value: str) -> str:
 
 
 def _group_name(value: str) -> str:
+    """グループ名の前後の空白を除き、長さを確かめる。
+
+    Args:
+        value: 入力されたグループ名。
+
+    Returns:
+        前後の空白を除いたグループ名。
+
+    Raises:
+        ValueError: 空白を除いて1〜50文字でない場合。
+    """
     # str.strip は全角の空白も取り除く
     value = value.strip()
     if not 1 <= len(value) <= 50:
@@ -35,6 +67,17 @@ def _group_name(value: str) -> str:
 
 
 def _short_name(value: str) -> str:
+    """利用者や管理者の名前を正規化し、長さを確かめる(R10)。
+
+    Args:
+        value: 入力された名前。
+
+    Returns:
+        NFC にそろえ、前後の空白を除いた名前。
+
+    Raises:
+        ValueError: 空白を除いて1〜20文字でない場合。
+    """
     # 見た目が同じ名前を別人として登録させないよう、合成済みの形(NFC)にそろえてから比べる。
     # NFKC にはしない。半角カナと全角カナなどの同一視は要件にないためである(R10)
     value = unicodedata.normalize("NFC", value).strip()
@@ -52,6 +95,8 @@ AdminName = Annotated[str, AfterValidator(_short_name)]
 
 
 class _Input(BaseModel):
+    """入力のスキーマの共通の土台。"""
+
     # 想定外の項目は無視せず拒否し、送信側の誤りに気づけるようにする
     model_config = ConfigDict(extra="forbid")
 

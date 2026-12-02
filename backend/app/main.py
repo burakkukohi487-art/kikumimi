@@ -18,6 +18,16 @@ _BODY_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 def _has_body(request: Request) -> bool:
+    """リクエストに本文があるかを、ヘッダーから判定する。
+
+    本文を読まずに判定するのは、middleware で本文を読むと後段で読めなくなるためである。
+
+    Args:
+        request: リクエスト。
+
+    Returns:
+        本文があれば True。
+    """
     if request.headers.get("transfer-encoding"):
         return True
     length = request.headers.get("content-length")
@@ -25,6 +35,14 @@ def _has_body(request: Request) -> bool:
 
 
 def _is_json(request: Request) -> bool:
+    """Content-Type が `application/json` かを判定する。`; charset=...` は無視する。
+
+    Args:
+        request: リクエスト。
+
+    Returns:
+        JSON なら True。
+    """
     content_type = request.headers.get("content-type", "")
     return content_type.split(";", 1)[0].strip().lower() == "application/json"
 

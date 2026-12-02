@@ -51,6 +51,13 @@ def new_id() -> str:
 
 
 def _now() -> datetime:
+    """列の既定値に使う現在時刻を返す。
+
+    `datetime.now` を直接使わず `clock` を通すのは、試験で時刻を差し替えるためである。
+
+    Returns:
+        タイムゾーンなしの UTC の現在時刻。
+    """
     return clock.utcnow()
 
 

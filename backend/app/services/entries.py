@@ -341,6 +341,15 @@ def _lock_device(db: Session, token: str | None) -> Device | None:
 
 
 def _has_pending_request(db: Session, device: Device) -> bool:
+    """端末に、確認待ちの同名の申請があるかを返す。
+
+    Args:
+        db: DB の Session。
+        device: 端末。
+
+    Returns:
+        確認待ちの申請があれば True。
+    """
     return (
         db.scalar(
             select(NameRequest.id)

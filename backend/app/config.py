@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     @field_validator("device_ttl_minutes", mode="before")
     @classmethod
     def _empty_means_no_limit(cls, value: object) -> object:
+        """空の `DEVICE_TTL_MINUTES` を、期限なし(None)にする。
+
+        Args:
+            value: 環境変数の値。
+
+        Returns:
+            空なら None、それ以外はそのままの値。
+        """
         # compose.yaml は未設定の変数を空文字で渡すので、空を「期限なし」として扱う
         if isinstance(value, str) and value.strip() == "":
             return None
@@ -37,6 +45,17 @@ class Settings(BaseSettings):
     @field_validator("device_ttl_minutes")
     @classmethod
     def _must_be_positive(cls, value: int | None) -> int | None:
+        """端末の有効期間が正の整数であることを確かめる。
+
+        Args:
+            value: 有効期間(分)。None は期限なし。
+
+        Returns:
+            そのままの値。
+
+        Raises:
+            ValueError: 0 以下の場合。
+        """
         # 0 や負の値は、登録した直後に端末が使えなくなるので、設定の誤りとして起動を止める
         if value is not None and value <= 0:
             raise ValueError("DEVICE_TTL_MINUTES は空か正の整数にしてください")
@@ -45,6 +64,14 @@ class Settings(BaseSettings):
     @field_validator("app_base_url")
     @classmethod
     def _strip_trailing_slash(cls, value: str) -> str:
+        """`APP_BASE_URL` の末尾の `/` を取り除く。
+
+        Args:
+            value: 環境変数の値。
+
+        Returns:
+            末尾に `/` のない URL。
+        """
         # URL を組み立てるときに // が重ならないようにする
         return value.rstrip("/")
 

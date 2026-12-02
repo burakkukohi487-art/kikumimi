@@ -28,10 +28,27 @@ SESSION_TTL = timedelta(days=7)
 
 
 def _admin_out(admin: Admin) -> AdminOut:
+    """管理者を、応答に返す形にする。パスワードのハッシュは含めない。
+
+    Args:
+        admin: 管理者。
+
+    Returns:
+        画面に返す管理者の情報。
+    """
     return AdminOut(id=admin.id, name=admin.name, email=admin.email)
 
 
 def _start_session(db: Session, admin: Admin, response: Response) -> None:
+    """ログイン状態を作り、Cookie を発行する。
+
+    サーバー側にはトークンのハッシュだけを残し、ログアウトで直ちに無効にできるようにする(FR-006)。
+
+    Args:
+        db: DB の Session。
+        admin: ログインする管理者。
+        response: Cookie を付ける応答。
+    """
     token = new_token()
     db.add(
         AdminSession(
