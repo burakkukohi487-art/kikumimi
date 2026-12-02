@@ -29,12 +29,19 @@ export function JoinForm({ token }: Props) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    // ブラウザの required は空白だけの値を通す。そのまま送ると空のコードとして入力ミスに
+    // 数えられ、5回で管理者用のコードがほかの人にも使えなくなるので、送らずに案内する
+    const trimmedCode = code.trim();
+    if (trimmedCode === "") {
+      setError(adminMessage("code_required"));
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       setResult(
         await api<JoinResult>(`/api/entries/${encodeURIComponent(token)}/join`, {
-          body: { code: code.trim() },
+          body: { code: trimmedCode },
         }),
       );
     } catch (e) {

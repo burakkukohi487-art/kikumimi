@@ -293,6 +293,29 @@ test.describe("参加申請", () => {
     await expect(page.getByText(resident)).toBeVisible();
   });
 
+  test("空白だけのコードは送らず、入力ミスにも数えない", async ({ context, browser }) => {
+    await registerAdmin(context);
+    const group = await createGroup(context, "ひだまり");
+    const invite = await issueAdminCode(context, group.id);
+
+    const applicant = await newContext(browser);
+    await registerAdmin(applicant);
+    const page = await applicant.newPage();
+    await page.goto(pathOf(invite.url));
+    // 5回送っても、管理者用のコードは無効にならない(入力ミスは5回で無効になる)
+    for (let i = 0; i < 5; i++) {
+      await page.getByLabel("招待コード").fill("   ");
+      await page.getByRole("button", { name: "参加を申請する" }).click();
+      await expect(page.locator("main").getByRole("alert")).toHaveText(
+        "招待コードを入力してください",
+      );
+    }
+    await page.getByLabel("招待コード").fill(invite.code);
+    await page.getByRole("button", { name: "参加を申請する" }).click();
+    await expect(page.getByText("「ひだまり」への参加を申請しました")).toBeVisible();
+    await applicant.close();
+  });
+
   test("却下されると、グループは開けず、却下されたことが分かる", async ({ page, context, browser }) => {
     const owner = await newContext(browser);
     await registerAdmin(owner);

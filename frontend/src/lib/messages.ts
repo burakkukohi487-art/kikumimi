@@ -31,6 +31,7 @@ export const adminMessages: Record<string, string> = {
   owner_required: "この操作はオーナーのみ行えます",
   not_found: "見つかりませんでした",
   invalid_code: "コードが違います",
+  code_required: "招待コードを入力してください",
   code_unavailable: "このコードは使えません。オーナーに新しいコードを発行してもらってください",
   already_decided: "この申請はすでに処理されています",
   device_expired:
