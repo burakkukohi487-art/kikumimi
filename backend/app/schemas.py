@@ -48,19 +48,23 @@ def _normalize_email(value: str) -> str:
 
 
 def _group_name(value: str) -> str:
-    """グループ名の前後の空白を除き、長さを確かめる。
+    """グループ名を正規化し、長さを確かめる。
+
+    名前(`_short_name`)と同じく、合成済みの形(NFC)にそろえてから数える。画面
+    (frontend/src/lib/text.ts)も同じ数え方で長さを確かめるので、そろえないと、濁点が
+    分かれた形の文字で画面の確認を通った名前が、ここで拒まれてしまう。
 
     Args:
         value: 入力されたグループ名。
 
     Returns:
-        前後の空白を除いたグループ名。
+        NFC にそろえ、前後の空白を除いたグループ名。
 
     Raises:
         ValueError: 空白を除いて1〜50文字でない場合。
     """
     # str.strip は全角の空白も取り除く
-    value = value.strip()
+    value = unicodedata.normalize("NFC", value).strip()
     if not 1 <= len(value) <= 50:
         raise ValueError("グループ名は前後の空白を除いて1〜50文字")
     return value

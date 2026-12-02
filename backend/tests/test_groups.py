@@ -33,7 +33,15 @@ class TestCreateGroup:
 
     @pytest.mark.parametrize(
         ("name", "stored"),
-        [("  ひだまり  ", "ひだまり"), ("　ひだまり　", "ひだまり"), ("あ" * 50, "あ" * 50)],
+        [
+            ("  ひだまり  ", "ひだまり"),
+            ("　ひだまり　", "ひだまり"),
+            ("あ" * 50, "あ" * 50),
+            # 濁点が分かれた形(macOS から貼り付けた文字など)は、合成済みの形にそろえて数える。
+            # 「が」は「か」と濁点の2つのコードポイントでも、1文字として50文字までに入る。
+            # 画面(frontend/src/lib/text.ts)の数え方と同じにするため
+            ("が" * 50, "が" * 50),
+        ],
     )
     def test_name_is_trimmed(self, owner_client: TestClient, name: str, stored: str) -> None:
         response = create_group(owner_client, name)
