@@ -7,6 +7,10 @@ import { notifyAccountChanged } from "@/lib/account-channel";
 import { api, ApiError } from "@/lib/api";
 import { useHydrated } from "@/lib/hydration";
 import { adminMessage } from "@/lib/messages";
+import { nameLength } from "@/lib/text";
+
+// 管理者の名前の上限(FR-043)。backend の検証と同じ値にする
+const MAX_NAME_LENGTH = 20;
 
 type Props = {
   /** 呼ぶ API。ログインと登録で入力欄は同じなので、1つの部品で扱う。 */
@@ -33,6 +37,11 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    // maxLength を使わず、ここで backend と同じ数え方で確かめる(lib/text.ts)
+    if (isRegister && nameLength(name) > MAX_NAME_LENGTH) {
+      setError(adminMessage("name_too_long"));
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -63,7 +72,6 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
               type="text"
               autoComplete="nickname"
               required
-              maxLength={20}
               aria-describedby="name-note"
               value={name}
               onChange={(e) => setName(e.target.value)}

@@ -24,6 +24,9 @@ export const adminMessages: Record<string, string> = {
   invalid_credentials: "メールアドレスまたはパスワードが違います",
   email_taken: "このメールアドレスは使えません",
   validation_error: "入力の形式を確かめてください",
+  // 送る前に画面で確かめる長さ。上限は backend の検証と同じ
+  name_too_long: "名前は20文字までにしてください",
+  group_name_too_long: "グループ名は50文字までにしてください",
   not_authenticated: "ログインしてください",
   owner_required: "この操作はオーナーのみ行えます",
   not_found: "見つかりませんでした",

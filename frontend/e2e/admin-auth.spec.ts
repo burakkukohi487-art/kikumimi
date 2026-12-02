@@ -17,6 +17,52 @@ test("登録するとログイン状態になり、グループの作成を案�
   await expect(page.locator("header")).toContainText("はなこ");
 });
 
+test("「𠮷」のような文字を含む名前も、20文字(グループ名は50文字)まで入力して登録できる", async ({
+  page,
+}) => {
+  // 「𠮷」は1文字だが、ブラウザの maxLength では2つに数えられる
+  const name = "𠮷".repeat(20);
+  await page.goto("/admin/register");
+  await page.getByLabel("名前(ニックネーム)").fill(name);
+  await expect(page.getByLabel("名前(ニックネーム)")).toHaveValue(name);
+  await page.getByLabel("メールアドレス").fill(uniqueEmail());
+  await page.getByLabel("パスワード").fill(PASSWORD);
+  await page.getByRole("button", { name: "登録する" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.locator("header")).toContainText(name);
+
+  const groupName = "𠮷".repeat(50);
+  await page.goto("/admin/groups/new");
+  await page.getByLabel("グループ名").fill(groupName);
+  await expect(page.getByLabel("グループ名")).toHaveValue(groupName);
+  await page.getByRole("button", { name: "作成する" }).click();
+  await expect(page.getByRole("heading", { name: groupName, level: 1 })).toBeVisible();
+});
+
+test("名前やグループ名が長すぎるときは、送る前に何文字までかを伝える", async ({ page }) => {
+  await page.goto("/admin/register");
+  await page.getByLabel("名前(ニックネーム)").fill("あ".repeat(21));
+  await page.getByLabel("メールアドレス").fill(uniqueEmail());
+  await page.getByLabel("パスワード").fill(PASSWORD);
+  await page.getByRole("button", { name: "登録する" }).click();
+  // Next.js のページの読み上げ用の要素も role="alert" なので、フォームの中に絞る
+  await expect(page.locator("form").getByRole("alert")).toHaveText(
+    "名前は20文字までにしてください",
+  );
+  await expect(page).toHaveURL(/\/admin\/register$/);
+
+  await page.getByLabel("名前(ニックネーム)").fill("しょくいん");
+  await page.getByRole("button", { name: "登録する" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto("/admin/groups/new");
+  await page.getByLabel("グループ名").fill("あ".repeat(51));
+  await page.getByRole("button", { name: "作成する" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText(
+    "グループ名は50文字までにしてください",
+  );
+  await expect(page).toHaveURL(/\/admin\/groups\/new$/);
+});
+
 test("登録の画面では、同じ名前の人がいないか確かめるよう案内する", async ({ page }) => {
   await page.goto("/admin/register");
   await expect(page.getByLabel("名前(ニックネーム)")).toHaveAccessibleDescription(

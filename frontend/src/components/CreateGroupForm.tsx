@@ -6,7 +6,11 @@ import { useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useHydrated } from "@/lib/hydration";
 import { adminMessage } from "@/lib/messages";
+import { nameLength } from "@/lib/text";
 import type { Group } from "@/lib/types";
+
+// グループ名の上限。backend の検証と同じ値にする
+const MAX_GROUP_NAME_LENGTH = 50;
 
 /** グループ作成のフォーム。作成後はそのグループの画面へ移動する。 */
 export function CreateGroupForm() {
@@ -18,6 +22,11 @@ export function CreateGroupForm() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    // maxLength を使わず、ここで backend と同じ数え方で確かめる(lib/text.ts)
+    if (nameLength(name) > MAX_GROUP_NAME_LENGTH) {
+      setError(adminMessage("group_name_too_long"));
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -37,7 +46,6 @@ export function CreateGroupForm() {
           className="admin-input"
           disabled={!hydrated}
           required
-          maxLength={50}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="例: ひだまりホーム 2階"
