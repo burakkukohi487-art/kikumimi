@@ -343,6 +343,9 @@ def check_code(db: Session, entry: GroupEntry, code: str) -> None:
     disabled = entry.failed_attempts >= MAX_FAILED_ATTEMPTS
     if disabled:
         entry.code = None
+        # 手動の無効化(disable_code)と同じく期限も消す。無効なコードに古い期限を残すと、
+        # 画面が状態を見ずに期限を出したときに、使えるように見えてしまう
+        entry.expires_at = None
         entry.disabled_reason = "too_many_failures"
     db.commit()
     if disabled:

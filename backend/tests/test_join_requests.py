@@ -199,6 +199,11 @@ class TestApply:
         stored = factory.entry(scene.group, "admin")
         assert stored.code is None
         assert stored.disabled_reason == "too_many_failures"
+        # 手動の無効化と同じく、期限も消す。無効なコードに古い期限を残さない
+        assert stored.expires_at is None
+        admin_view = scene.owner_client.get(f"/api/groups/{scene.group.id}/entries").json()
+        assert admin_view["admin"]["status"] == "disabled"
+        assert admin_view["admin"]["expires_at"] is None
         assert join(applicant, scene.entry).status_code == 409
 
     def test_success_resets_the_count(
@@ -300,11 +305,6 @@ class TestApplicantView:
         assert applicant.get("/api/me/join-requests").json() == []
 
 
-class TestDecide:
-    def test_owner_lists_pending_requests_only(
-        self, scene: Scene, applicant: TestClient, factory: Factory
-    ) -> None:
-        factory.join_request(scene.group, factory.admin(), status="rejected")
 class TestDecideAfterLosingOwnership:
     """権限の確認(依存)を通った後に、オーナーでなくなった管理者の処理。
 
@@ -343,6 +343,11 @@ class TestDecideAfterLosingOwnership:
         assert (raised.value.status, raised.value.code) == (403, "owner_required")
 
 
+class TestDecide:
+    def test_owner_lists_pending_requests_only(
+        self, scene: Scene, applicant: TestClient, factory: Factory
+    ) -> None:
+        factory.join_request(scene.group, factory.admin(), status="rejected")
         factory.join_request(scene.group, factory.admin(), status="approved")
         join(applicant, scene.entry)
 
