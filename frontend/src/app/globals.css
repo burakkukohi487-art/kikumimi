@@ -1,0 +1,410 @@
+/*
+ * 共通のスタイル。
+ *
+ * 利用者画面の基準(plan.md): 本文24px以上、ボタンの高さ64px以上、1画面の主な操作は1つ。
+ * 基準をクラスにまとめ、画面ごとに値がぶれないようにする。
+ */
+
+:root {
+  --bg: #fffdf8;
+  --fg: #1f1f1f;
+  --muted: #5b5b5b;
+  --primary: #1f6f50;
+  --primary-fg: #ffffff;
+  --border: #c9c4b8;
+  --danger: #a33a2c;
+  --notice-bg: #fff2cc;
+  --surface: #ffffff;
+  --link: #1a56c4;
+  /* 高齢の利用者に読みやすいよう、背景との明暗差を大きくした配色のみを使う */
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+html {
+  /* スクロールバーの幅を常に空けておく。内容の長さでスクロールバーが出たり消えたりしても、
+     中央に置いた画面が左右に揺れないようにするため */
+  scrollbar-gutter: stable;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family:
+    "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "BIZ UDPGothic", Meiryo,
+    system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+/* ---------- 利用者画面 ---------- */
+
+.resident {
+  font-size: 26px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  /* 20文字の名前や長い英数字でも、画面の横にはみ出させない */
+  overflow-wrap: anywhere;
+}
+
+.resident h1 {
+  font-size: 34px;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.resident p {
+  margin: 0;
+}
+
+.resident label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: bold;
+}
+
+.resident-input {
+  font: inherit;
+  font-size: 28px;
+  min-height: 64px;
+  padding: 8px 16px;
+  border: 3px solid var(--border);
+  border-radius: 12px;
+  width: 100%;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.resident-input:focus {
+  outline: 4px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 1画面に1つだけ置く、主な操作のボタン */
+.resident-primary {
+  font: inherit;
+  font-size: 28px;
+  font-weight: bold;
+  min-height: 72px;
+  width: 100%;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 16px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  cursor: pointer;
+}
+
+.resident-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* 目立たせたくない操作(切り替え、取り下げなど)。押しやすさのため高さは基準を満たす */
+.resident-secondary {
+  font: inherit;
+  font-size: 24px;
+  min-height: 64px;
+  padding: 8px 16px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.resident-link {
+  font-size: 24px;
+  color: var(--muted);
+  text-decoration: underline;
+  display: inline-flex;
+  align-items: center;
+  min-height: 64px;
+}
+
+.resident-notice {
+  background: var(--notice-bg);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.resident-error {
+  color: var(--danger);
+  font-weight: bold;
+}
+
+.resident-dialog {
+  border: 3px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--surface);
+}
+
+/* ---------- 管理画面 ---------- */
+
+.admin {
+  font-size: 16px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.admin h1 {
+  font-size: 24px;
+  margin: 0;
+}
+
+.admin h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.admin a {
+  color: var(--primary);
+}
+
+.admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.admin-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+}
+
+/* ログイン、登録、参加の申請の画面。入力欄だけの短い画面なので、左に寄せず中央に置く */
+.admin-centered {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  text-align: center;
+}
+
+.admin-centered .admin-form,
+.admin-centered .admin-card {
+  width: 100%;
+  max-width: 420px;
+  /* 見出しは中央でも、ラベルと入力欄は左から読めるようにする */
+  text-align: left;
+}
+
+.admin-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-input {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.admin-button {
+  font: inherit;
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-fg);
+  cursor: pointer;
+  min-height: 40px;
+}
+
+.admin-button.secondary {
+  background: transparent;
+  color: var(--primary);
+}
+
+.admin-button.danger {
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+}
+
+.admin-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.admin-error {
+  color: var(--danger);
+}
+
+.admin-notice {
+  background: var(--notice-bg);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.admin-muted {
+  color: var(--muted);
+}
+
+.admin-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.admin-table th,
+.admin-table td {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+/* 招待コード。口頭や手書きで伝えるので、大きく太くして読み取りやすくする */
+.admin-code {
+  font-size: 28px;
+  font-weight: bold;
+}
+
+/* 入口のリンク。ほかの文と見分けられるよう、リンクと同じ青にする */
+.admin-url {
+  color: var(--link);
+  overflow-wrap: anywhere;
+}
+
+.admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin h3 {
+  font-size: 17px;
+  margin: 12px 0 0;
+}
+
+.admin-card p,
+.admin-card ul {
+  margin: 0;
+}
+
+/* QR は別の端末のカメラで読み取るので、背景を白にして余白を確保する */
+.admin-qr {
+  display: block;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* グループの切り替えのモーダル。dialog 自身の余白を 0 にして、余白を押しても
+   背景を押したことにならないよう、余白は中の要素に持たせる */
+.admin-dialog {
+  font-size: 16px;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.admin-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.admin-dialog-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-dialog-body h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.admin-dialog-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* `.admin a` の色より優先させるため、dialog の中に限定して詳細度を上げる */
+.admin-dialog .admin-dialog-item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.admin-dialog-item:hover,
+.admin-dialog-item:focus-visible {
+  border-color: var(--primary);
+  outline: 2px solid var(--primary);
+}
+
+.admin-dialog-item[aria-current="page"] {
+  border-color: var(--primary);
+  font-weight: bold;
+}
+
+.admin-notice-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

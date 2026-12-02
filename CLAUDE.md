@@ -13,7 +13,7 @@
 
 ## コメント
 - 「何をしているか」ではなく「なぜそうしたか」を書く
-- Python：関数・クラスに Google スタイルの docstring
+- Python：関数・クラスに Google スタイルの docstring(試験の関数は除く)
 - TypeScript：公開関数・コンポーネントに TSDoc（`/** */`）
 - LLMのプロンプトは定数化し、意図をコメントで残す
 - TODO は `TODO(kikumimi): 内容` の形式

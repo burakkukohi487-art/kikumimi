@@ -1,0 +1,52 @@
+[project]
+name = "kikumimi-backend"
+version = "0.1.0"
+description = "kikumimi の API サーバー(管理者認証、管理グループ、利用者の入口)"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi~=0.162.0",
+    "uvicorn~=0.38",
+    "sqlalchemy~=2.1.0",
+    "alembic~=1.20.0",
+    "pymysql~=1.2.0",
+    # MySQL 8 の既定の認証方式(caching_sha2_password)を PyMySQL で使うために必要
+    "cryptography>=44",
+    "argon2-cffi~=25.1.0",
+    "pydantic-settings~=2.11",
+    # EmailStr の形式検証に使う(FR-002)
+    "pydantic[email]~=2.12",
+]
+
+[dependency-groups]
+dev = [
+    "pytest~=9.0",
+    # FastAPI の TestClient が使う
+    "httpx~=0.28",
+    "ruff~=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "D"]
+# D415 は日本語の句点「。」を文末と認識しないので外す
+ignore = ["D415"]
+
+[tool.ruff.lint.pydocstyle]
+# CLAUDE.md の決まりに合わせて Google スタイルの docstring にする
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# 試験とマイグレーションは関数名で意図が伝わるので docstring を必須にしない
+"tests/**" = ["D"]
+"alembic/**" = ["D"]
+"**/__init__.py" = ["D104"]

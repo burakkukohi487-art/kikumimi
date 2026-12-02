@@ -1,0 +1,60 @@
+# kikumimi の開発・展示デモ用の構成
+#
+# `.env` がなくても `docker compose up --build -d` だけで起動できるよう、すべての変数に既定値を与える。
+# 値の意味は env.example を参照。
+
+services:
+  db:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-kikumimi-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-kikumimi}
+      MYSQL_USER: ${MYSQL_USER:-kikumimi}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-kikumimi}
+    volumes:
+      - db-data:/var/lib/mysql
+      # 初回の起動時だけ実行され、試験専用の DB を作る
+      - ./backend/db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP で接続して確かめる。初期化中の一時サーバーはソケットのみで待ち受けるので、
+      # 初期化が終わる前に healthy にならない
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    # DB は backend からだけ使うので、ホストには公開しない
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://kikumimi:kikumimi@db:3306/kikumimi?charset=utf8mb4}
+      TEST_DATABASE_URL: ${TEST_DATABASE_URL:-mysql+pymysql://kikumimi:kikumimi@db:3306/kikumimi_test?charset=utf8mb4}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DEVICE_TTL_MINUTES: ${DEVICE_TTL_MINUTES:-}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: ${BACKEND_URL:-http://backend:8000}
+    # 外部に公開するのは画面のみ。API は frontend 経由で同一オリジンから呼ぶ(R1)
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+volumes:
+  db-data:
