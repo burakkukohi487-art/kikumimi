@@ -22,10 +22,10 @@
 |---|---|---|---|---|
 | POST `/api/auth/register` | 公開 | `name`, `email`, `password` | 201、Cookie 発行 | 409 `email_taken`、409 `device_in_use`、422 `validation_error` |
 | POST `/api/auth/login` | 公開 | `email`, `password` | 200、Cookie 発行 | 401 `invalid_credentials`、409 `device_in_use` |
-
-register と login は、利用者として利用中(登録済みまたは確認待ち)の端末の Cookie があれば、メールアドレスやパスワードを確かめる前に 409 `device_in_use` を返す(FR-044、R19)。
 | POST `/api/auth/logout` | ログイン | なし | 204、Cookie 削除 | |
 | GET `/api/auth/me` | ログイン | なし | 200 `{id, name, email}` | |
+
+register と login は、利用者として利用中(登録済みまたは確認待ち)の端末の Cookie があれば、メールアドレスやパスワードを確かめる前に 409 `device_in_use` を返す(FR-044、R19)。
 
 ## グループ
 

@@ -325,8 +325,9 @@ def withdraw_name_request(db: Session, device: Device) -> None:
 def acknowledge_rejection(db: Session, device: Device) -> None:
     """却下の案内を、端末が確認したことにする。対象がなくても何もしない。
 
-    却下した時点ではなく、端末が別の名前を送信する直前に確認済みにする。
-    案内を読む前に画面を開き直しても、案内が消えないようにするためである。
+    却下した時点では確認済みにしない。案内を読む前に画面を開き直しても、案内が消えない
+    ようにするためである。ふだんは、別の名前でコードの照合を通ったときに
+    `start_resident` が確認済みにするので、画面からは呼ばない(FR-028)。
 
     Args:
         db: DB の Session。

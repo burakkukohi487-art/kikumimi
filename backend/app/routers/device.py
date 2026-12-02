@@ -56,6 +56,12 @@ def withdraw(device: CurrentDevice, db: Db) -> EntryTokenOut:
 
 @router.post("/acknowledge")
 def acknowledge(device: CurrentDevice, db: Db) -> EntryTokenOut:
-    """却下の案内を確認済みにする。画面が、別の名前を送信する直前に呼ぶ。"""
+    """却下の案内を確認済みにする。
+
+    画面からは呼ばない。却下の案内は、別の名前でコードの照合を通ったときに、
+    `POST /api/entries/{token}/resident` の中で確認済みにする。送信の前に呼ぶと、
+    コードの誤りで始められなかったときにも案内が消えてしまうためである(FR-028)。
+    案内を明示的に確認済みにするための API として残す。
+    """
     acknowledge_rejection(db, device)
     return EntryTokenOut(entry_token=device.last_entry.entry_token)
