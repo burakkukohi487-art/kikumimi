@@ -11,6 +11,9 @@ import { nameLength } from "@/lib/text";
 
 // 管理者の名前の上限(FR-043)。backend の検証と同じ値にする
 const MAX_NAME_LENGTH = 20;
+// パスワードの長さ(FR-003)。backend の検証と同じ値にする
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_LENGTH = 128;
 
 type Props = {
   /** 呼ぶ API。ログインと登録で入力欄は同じなので、1つの部品で扱う。 */
@@ -41,6 +44,19 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
     if (isRegister && nameLength(name) > MAX_NAME_LENGTH) {
       setError(adminMessage("name_too_long"));
       return;
+    }
+    // パスワードも同じく、文字(コードポイント)で数える backend に合わせる。前後の空白は
+    // パスワードの一部なので除かない。ログインでは長さを確かめない(誤りは照合で分かる)
+    if (isRegister) {
+      const length = Array.from(password).length;
+      if (length < MIN_PASSWORD_LENGTH) {
+        setError(adminMessage("password_too_short"));
+        return;
+      }
+      if (length > MAX_PASSWORD_LENGTH) {
+        setError(adminMessage("password_too_long"));
+        return;
+      }
     }
     setSubmitting(true);
     setError(null);
@@ -103,8 +119,6 @@ export function AuthForm({ endpoint, submitLabel, next }: Props) {
           type="password"
           autoComplete={endpoint === "/api/auth/login" ? "current-password" : "new-password"}
           required
-          minLength={endpoint === "/api/auth/register" ? 8 : undefined}
-          maxLength={128}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />

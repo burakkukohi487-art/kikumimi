@@ -39,6 +39,23 @@ test("「𠮷」のような文字を含む名前も、20文字(グループ名�
   await expect(page.getByRole("heading", { name: groupName, level: 1 })).toBeVisible();
 });
 
+test("パスワードの長さも、絵文字などを1文字として数える", async ({ page }) => {
+  await page.goto("/admin/register");
+  await page.getByLabel("名前(ニックネーム)").fill("しょくいん");
+  await page.getByLabel("メールアドレス").fill(uniqueEmail());
+  // 「😀」は1文字だが、ブラウザの minLength では2つに数えられ、4つで8文字に見える
+  await page.getByLabel("パスワード").fill("😀".repeat(4));
+  await page.getByRole("button", { name: "登録する" }).click();
+  await expect(page.locator("form").getByRole("alert")).toHaveText(
+    "パスワードは8文字以上にしてください",
+  );
+  await expect(page).toHaveURL(/\/admin\/register$/);
+
+  await page.getByLabel("パスワード").fill("😀".repeat(8));
+  await page.getByRole("button", { name: "登録する" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
 test("名前やグループ名が長すぎるときは、送る前に何文字までかを伝える", async ({ page }) => {
   await page.goto("/admin/register");
   await page.getByLabel("名前(ニックネーム)").fill("あ".repeat(21));
