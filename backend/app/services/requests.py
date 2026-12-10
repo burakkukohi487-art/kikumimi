@@ -9,10 +9,12 @@ from app.models import (
     Admin,
     Device,
     GroupEntry,
+    HealthCheck,
     JoinRequest,
     Membership,
     NameRequest,
     Resident,
+    Wish,
 )
 from app.schemas import (
     DeviceStateOut,
@@ -270,8 +272,9 @@ def decide_name_request(
 def remove_resident(db: Session, group_id: str, resident_id: str) -> None:
     """利用者の登録を解除する(FR-047)。
 
-    利用者の記録と、その利用者への同名の申請を削除し、結びついていた端末を未登録に戻す。
-    端末の記録は残すので、端末は次に開いたときに同じ入口の入力画面になる。
+    利用者の記録と、その利用者への同名の申請、体調の記録、要望を削除し(005 FR-022)、
+    結びついていた端末を未登録に戻す。端末の記録は残すので、端末は次に開いたときに
+    同じ入口の入力画面になる。
 
     先に利用者用の入口の行をロックする。入口からの入力(start_resident)と同じ順でロックし、
     同じ名前の入力と同時に起きても、消した利用者への申請が作られないようにするためである。
@@ -300,6 +303,8 @@ def remove_resident(db: Session, group_id: str, resident_id: str) -> None:
         db.rollback()
         raise ApiError(404, errors.NOT_FOUND)
     db.execute(delete(NameRequest).where(NameRequest.resident_id == resident_id))
+    db.execute(delete(HealthCheck).where(HealthCheck.resident_id == resident_id))
+    db.execute(delete(Wish).where(Wish.resident_id == resident_id))
     db.execute(update(Device).where(Device.resident_id == resident_id).values(resident_id=None))
     db.execute(delete(Resident).where(Resident.id == resident_id))
     db.commit()

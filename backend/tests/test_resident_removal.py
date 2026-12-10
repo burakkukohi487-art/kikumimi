@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import CareGroup, Device, NameRequest, Resident
+from app.models import CareGroup, Device, HealthCheck, NameRequest, Resident, Wish
 from tests.conftest import Factory
 
 
@@ -41,6 +41,24 @@ class TestRemoveResident:
         entry_token = factory.entry(group).entry_token
         assert state == {"state": "unregistered", "entry_token": entry_token}
         assert count(db, Device) == 1
+
+    def test_health_checks_and_wishes_are_removed_with_the_resident(
+        self, factory: Factory, new_client: Callable[[], TestClient], group: CareGroup, db: Session
+    ) -> None:
+        # 登録を解除した利用者の記録と要望は残さない(005 FR-022)。同じグループの
+        # 別の利用者の分は残す
+        owner = factory.admin()
+        factory.membership(group, owner, "owner")
+        admin = factory.login(new_client(), owner)
+        resident = factory.resident(group, "たろう")
+        other = factory.resident(group, "はなこ")
+        for who in (resident, other):
+            factory.health_check(who, note="げんきです")
+            factory.wish(who)
+
+        assert remove(admin, group, resident.id).status_code == 204
+        assert db.scalars(select(HealthCheck.resident_id)).all() == [other.id]
+        assert db.scalars(select(Wish.resident_id)).all() == [other.id]
 
     def test_pending_and_rejected_devices_return_to_entry(
         self, factory: Factory, new_client: Callable[[], TestClient], group: CareGroup, db: Session
