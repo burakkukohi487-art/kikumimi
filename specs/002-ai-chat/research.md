@@ -22,6 +22,7 @@ spec の Clarifications(2026-12-03)により、本機能では作らない。004
 - **Decision**: `POST /api/chat/conversation/messages` の応答を NDJSON(`application/x-ndjson`、1行1イベント)で返す。ブラウザは `fetch` の `ReadableStream` で読む。応答には `Cache-Control: no-cache, no-transform` と `X-Accel-Buffering: no` を付ける。
 - **Rationale**: 本文を送る POST なので、GET しか使えない `EventSource` は使えない。NDJSON は行で区切るだけなので、読み取りが単純である。Next.js の `next start` の圧縮は `no-transform` の応答を圧縮しないので、転送の途中で溜め込まれない。
 - **確かめ方**: Next.js の rewrites を通しても1行ずつ届くことを、最初の作業で docker compose の構成のまま確かめる。溜め込まれた場合は、このパスだけ Next.js の Route Handler(`app/api/chat/conversation/messages/route.ts`)で backend の応答の本文をそのまま流す。Route Handler はファイルの経路として rewrites より先に使われる。
+- **確かめた結果**(2026-12-03): docker compose の構成のまま `http://localhost:3000` から送り、実際の推論(qwen3:8b)の返事で、`delta` が約70msおきに1行ずつ届くことを確かめた。溜め込まれないので、Route Handler は加えない。
 - **Alternatives**: WebSocket は、1往復ごとの要求と応答には過剰で、Next.js の rewrites も通らないため不採用。
 
 ## C4. 返事の生成と保存を、画面の接続から切り離す
