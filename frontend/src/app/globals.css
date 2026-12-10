@@ -90,6 +90,19 @@ body {
   color: var(--fg);
 }
 
+/* 自由記入と要望の短い文。数行を見渡せる高さにし、利用者が書いた文を読み返しやすくする */
+.resident-textarea {
+  min-height: 160px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.resident-count {
+  font-size: 24px;
+  font-weight: normal;
+  color: var(--muted);
+}
+
 .resident-input:focus {
   outline: 4px solid var(--primary);
   outline-offset: 2px;

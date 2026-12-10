@@ -205,3 +205,21 @@ export async function setupGroupWithResident(browser: Browser): Promise<{
   expect(await startResident(firstDevice, entries.resident.url, name, code)).toBe(201);
   return { admin, firstDevice, group, entryPath: pathOf(entries.resident.url), code, name };
 }
+
+/**
+ * 既存のグループに、利用者をもう1人登録した端末を用意する。
+ *
+ * 体調の記録や要望の一覧で、利用者ごとの区別を確かめるために使う。
+ * 端末のコンテキストは呼び出し側で閉じる。
+ */
+export async function addResident(
+  browser: Browser,
+  admin: BrowserContext,
+  groupId: string,
+  name = uniqueName("ゆき"),
+): Promise<{ device: BrowserContext; name: string }> {
+  const entries = await getEntries(admin, groupId);
+  const device = await newContext(browser);
+  expect(await startResident(device, entries.resident.url, name, entries.resident.code!)).toBe(201);
+  return { device, name };
+}

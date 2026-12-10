@@ -58,6 +58,76 @@ export type MyJoinRequest = {
 
 export type NameRequest = { id: string; name: string; created_at: string };
 
+// ---------- 005: 体調の記録と要望(specs/005-health-requests/contracts/api.md) ----------
+
+/** 一覧の1ページ。50件ずつ読み込み、続きがあれば `has_more` が true になる。 */
+export type Page<T> = { items: T[]; has_more: boolean };
+
+/** 管理者を指す最小の情報。対応や確認をした人の表示に使う。 */
+export type AdminRef = { id: string; name: string };
+
+export type ResidentRef = { id: string; name: string };
+
+export type WishCategory = "talk" | "drink" | "room_temp" | "health" | "other";
+
+export type WishStatus = "open" | "done";
+
+/** 利用者の端末に返す要望。対応した管理者は含まない。 */
+export type DeviceWish = {
+  id: string;
+  category: WishCategory;
+  note: string | null;
+  status: WishStatus;
+  created_at: string;
+};
+
+export type DeviceHome = { checked_today: boolean; wishes: DeviceWish[] };
+
+/** 利用者の端末に返す質問。どの答えがマイナスかは含まない(research R3)。 */
+export type DeviceHealthQuestions = {
+  question_set_id: string;
+  questions: { text: string; choices: string[] }[];
+};
+
+export type HealthCheckCreated = { id: string; has_negative: boolean };
+
+export type HealthAnswer = { question: string; answer: string; negative: boolean };
+
+export type HealthCheckItem = {
+  id: string;
+  resident: ResidentRef;
+  created_at: string;
+  answers: HealthAnswer[];
+  has_negative: boolean;
+  note: string | null;
+  confirmed_by: AdminRef | null;
+  confirmed_at: string | null;
+};
+
+export type HealthCheckFilter =
+  | "all"
+  | "unconfirmed"
+  | "negative"
+  | "negative_unconfirmed"
+  | "negative_confirmed";
+
+export type WishItem = {
+  id: string;
+  resident: ResidentRef;
+  category: WishCategory;
+  note: string | null;
+  status: WishStatus;
+  created_at: string;
+  done_by: AdminRef | null;
+  done_at: string | null;
+};
+
+export type HealthChoice = { text: string; negative: boolean };
+
+export type HealthQuestion = { text: string; choices: HealthChoice[] };
+
+export type HealthQuestionSet = { version: number; questions: HealthQuestion[] };
+
 export type DeviceState =
   | { state: "none" }
   | { state: "registered"; name: string }

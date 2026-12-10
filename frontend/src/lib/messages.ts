@@ -49,6 +49,45 @@ export const adminMessages: Record<string, string> = {
     "このブラウザは利用者の画面として使われています。管理者としてログインするには、利用者の画面で「利用者を切り替える」(確認待ちのときは「ちがう名前で入れなおす」)を押してから、もう一度開いてください",
 };
 
+// ---------- 005: 体調の記録と要望(specs/005-health-requests/contracts/screens.md) ----------
+
+/** 要望の項目の言葉(FR-008)。API は項目をコードで返し、言葉は frontend が持つ。 */
+export const wishCategoryLabels = {
+  talk: "話を聞いてほしい",
+  drink: "飲み物がほしい",
+  room_temp: "部屋が暑い・寒い",
+  health: "体のことで相談したい",
+  other: "そのほか",
+} as const;
+
+/** 要望の状態の、利用者向けの言葉(FR-027)。急かしたり不安にさせたりしない言い方にする。 */
+export const wishStatusLabels = {
+  open: "職員さんに届いています",
+  done: "職員さんが対応しました",
+} as const;
+
+/** 体調の記録と要望の、利用者向けの文言。 */
+export const residentFormMessages = {
+  health_sent: "ありがとうございました。きょうの体調をおくりました",
+  // マイナスの答えがあったときだけ足す(FR-006)。急ぐときは記録ではなく職員を呼んでもらう
+  health_notified: "職員さんにお知らせしました。急ぐときは、職員さんを呼んでください",
+  checked_today: "きょうの体調は、おくってあります",
+  wish_sent: "職員さんに伝えました",
+  send_failed: "うまくおくれませんでした。もう一度おしてみてください",
+  call_staff: "急ぐときは職員さんを呼んでください",
+} as const;
+
+/** 管理画面での、体調の記録と要望の操作の文言。 */
+export const healthAdminMessages: Record<string, string> = {
+  // 2人の管理者が同じものを操作したとき(research R5)。古い表示のまま操作させないため取り直す
+  already_done: "ほかの管理者がすでに操作しました",
+  already_open: "ほかの管理者がすでに操作しました",
+  already_confirmed: "ほかの管理者がすでに操作しました",
+  already_unconfirmed: "ほかの管理者がすでに操作しました",
+  questions_changed:
+    "ほかの管理者が質問を変更しました。開き直してから、もう一度変更してください",
+};
+
 /** 利用者向けのエラーの文言を返す。知らないコードは汎用の文言にする。 */
 export function residentMessage(code: string): string {
   return code in residentMessages
@@ -58,5 +97,5 @@ export function residentMessage(code: string): string {
 
 /** 管理者向けのエラーの文言を返す。知らないコードは汎用の文言にする。 */
 export function adminMessage(code: string): string {
-  return adminMessages[code] ?? adminMessages.unknown_error;
+  return adminMessages[code] ?? healthAdminMessages[code] ?? adminMessages.unknown_error;
 }
