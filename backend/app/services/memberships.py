@@ -7,14 +7,15 @@ from app import errors
 from app.errors import ApiError
 from app.models import Admin, CareGroup, Membership, Role
 from app.services.entries import create_entries
+from app.services.health_questions import create_default_set
 from app.services.ownership import current_membership, lock_group
 
 
 def create_group(db: Session, admin: Admin, name: str) -> CareGroup:
     """グループを作り、作成者をオーナーにする(FR-007)。
 
-    グループ、オーナーの所属、入口2つを同じトランザクションで作る。途中で失敗しても、
-    オーナーのいないグループや入口のないグループが残らないようにするためである。
+    グループ、オーナーの所属、入口2つ、既定の毎日の質問を同じトランザクションで作る。
+    途中で失敗しても、オーナーや入口や質問のないグループが残らないようにするためである。
 
     Args:
         db: DB の Session。
@@ -29,6 +30,7 @@ def create_group(db: Session, admin: Admin, name: str) -> CareGroup:
     db.flush()
     db.add(Membership(group_id=group.id, admin_id=admin.id, role="owner"))
     create_entries(db, group.id)
+    create_default_set(db, group.id)
     db.commit()
     return group
 

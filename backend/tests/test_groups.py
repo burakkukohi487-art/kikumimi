@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import GroupEntry, Membership
+from app.models import GroupEntry, HealthQuestionSet, Membership
 from tests.conftest import Factory
 
 
@@ -68,6 +68,24 @@ class TestCreateGroup:
         assert entries["admin"].disabled_reason is None
         assert entries["resident"].entry_token != entries["admin"].entry_token
         assert len(entries["resident"].entry_token) >= 22
+
+    def test_default_health_questions_are_created_with_the_group(
+        self, owner_client: TestClient, db: Session
+    ) -> None:
+        # 作ったばかりのグループでも、利用者がすぐ体調を記録できる(005 FR-002)
+        group_id = create_group(owner_client).json()["id"]
+        sets = db.scalars(
+            select(HealthQuestionSet).where(HealthQuestionSet.group_id == group_id)
+        ).all()
+        assert [s.version for s in sets] == [1]
+        assert sets[0].created_by is None
+        assert [q["text"] for q in sets[0].questions] == [
+            "体の調子",
+            "よく眠れましたか",
+            "食欲はありますか",
+        ]
+        negatives = [c["text"] for q in sets[0].questions for c in q["choices"] if c["negative"]]
+        assert negatives == ["つらい", "眠れなかった", "ない"]
 
 
 class TestListGroups:
