@@ -1,14 +1,27 @@
 """DB のテーブル定義。
 
-列と制約の根拠は specs/001-admin-auth/data-model.md を参照。
+列と制約の根拠は specs/001-admin-auth/data-model.md と
+specs/005-health-requests/data-model.md を参照。
 ID は UUIDv4、日時はタイムゾーンなしの UTC で保存する。
 """
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import CHAR, DateTime, Enum, ForeignKey, MetaData, String, UniqueConstraint
+from sqlalchemy import (
+    CHAR,
+    JSON,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.mysql import TINYINT
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -37,6 +50,8 @@ EntryKind = Literal["resident", "admin"]
 DisabledReason = Literal["manual", "too_many_failures"]
 JoinStatus = Literal["pending", "approved", "rejected"]
 NameStatus = Literal["pending", "approved", "rejected", "withdrawn"]
+WishCategory = Literal["talk", "drink", "room_temp", "health", "other"]
+WishStatus = Literal["open", "done"]
 
 
 def new_id() -> str:
@@ -233,3 +248,92 @@ class NameRequest(Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     resident: Mapped[Resident] = relationship()
+
+
+class HealthQuestionSet(Base):
+    """グループの毎日の質問の一式(005 research R2)。
+
+    保存のたびに版を1つ上げた行を足し、古い行は変えない。利用者が答えている途中で
+    質問が変わっても、利用者が見ていた版で記録を保存できるようにするためである。
+    `(group_id, version)` の UNIQUE で、同じ版から同時に保存しても片方だけが成功する。
+    """
+
+    __tablename__ = "health_question_sets"
+    __table_args__ = (UniqueConstraint("group_id", "version"), TABLE_ARGS)
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=new_id)
+    group_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("care_groups.id"))
+    version: Mapped[int] = mapped_column(Integer)
+    # [{"text": 質問, "choices": [{"text": 答え, "negative": bool}]}]。個々の質問では
+    # 検索しないので、一式の置き換えで済むよう JSON にまとめる
+    questions: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # 既定の質問(版1)は管理者が作ったものではないので NULL
+    created_by: Mapped[str | None] = mapped_column(CHAR(36), ForeignKey("admins.id"))
+
+
+class HealthCheck(Base):
+    """利用者が送った体調の記録。自由記入(`note`)も含む。"""
+
+    __tablename__ = "health_checks"
+    __table_args__ = (
+        # 同じ送信が重ねて届いても1回分だけ保存する(FR-019、005 research R4)
+        UniqueConstraint("resident_id", "submission_id"),
+        Index(None, "group_id", "created_at"),
+        Index(None, "group_id", "confirmed_at"),
+        Index(None, "resident_id", "created_at"),
+        TABLE_ARGS,
+    )
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=new_id)
+    # 利用者のグループは residents からも分かるが、一覧と通知をグループで数えるために持つ
+    group_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("care_groups.id"))
+    resident_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("residents.id"))
+    submission_id: Mapped[str] = mapped_column(CHAR(36))
+    question_set_id: Mapped[str] = mapped_column(
+        CHAR(36), ForeignKey("health_question_sets.id")
+    )
+    # [{"question": 質問, "answer": 答え, "negative": bool}]。送った時点の言葉を写して残し、
+    # 後で質問を変えても記録の表示が変わらないようにする(FR-031)
+    answers: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    # 絞り込みと通知で数えるために、マイナスの答えを含むかを列にも持つ
+    has_negative: Mapped[bool] = mapped_column(Boolean)
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    confirmed_by: Mapped[str | None] = mapped_column(CHAR(36), ForeignKey("admins.id"))
+    # NULL なら未確認。すべての記録を未確認で保存する(FR-006)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    resident: Mapped[Resident] = relationship()
+    confirmer: Mapped[Admin | None] = relationship(foreign_keys=[confirmed_by])
+
+
+class Wish(Base):
+    """利用者が職員に送った要望。
+
+    001 の申請(`requests`)と取り違えないよう、要望は wish と呼ぶ(005 research R1)。
+    """
+
+    __tablename__ = "wishes"
+    __table_args__ = (
+        UniqueConstraint("resident_id", "submission_id"),
+        Index(None, "group_id", "status", "created_at"),
+        Index(None, "resident_id", "created_at"),
+        TABLE_ARGS,
+    )
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=new_id)
+    group_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("care_groups.id"))
+    resident_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("residents.id"))
+    submission_id: Mapped[str] = mapped_column(CHAR(36))
+    category: Mapped[WishCategory] = mapped_column(
+        Enum("talk", "drink", "room_temp", "health", "other", name="wish_category")
+    )
+    note: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[WishStatus] = mapped_column(Enum("open", "done", name="wish_status"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    done_by: Mapped[str | None] = mapped_column(CHAR(36), ForeignKey("admins.id"))
+    done_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    resident: Mapped[Resident] = relationship()
+    doer: Mapped[Admin | None] = relationship(foreign_keys=[done_by])

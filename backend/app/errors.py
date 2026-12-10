@@ -3,7 +3,8 @@
 エラーはすべて `{"error": {"code": "..."}}` の形で返す。表示する文言は frontend が持つ。
 """
 
-# コードの一覧は specs/001-admin-auth/contracts/api.md と一致させる
+# コードの一覧は specs/001-admin-auth/contracts/api.md と、005 の分は
+# specs/005-health-requests/contracts/api.md と一致させる
 VALIDATION_ERROR = "validation_error"
 NOT_FOUND = "not_found"
 METHOD_NOT_ALLOWED = "method_not_allowed"
@@ -21,6 +22,12 @@ ADMIN_LOGGED_IN = "admin_logged_in"
 ALREADY_DECIDED = "already_decided"
 DEVICE_EXPIRED = "device_expired"
 LAST_OWNER = "last_owner"
+# 005: 状態の変更は最初の操作だけを有効にし、後の操作には今の状態を伝える(research R5)
+QUESTIONS_CHANGED = "questions_changed"
+ALREADY_DONE = "already_done"
+ALREADY_OPEN = "already_open"
+ALREADY_CONFIRMED = "already_confirmed"
+ALREADY_UNCONFIRMED = "already_unconfirmed"
 
 
 class ApiError(Exception):
