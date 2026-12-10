@@ -1,6 +1,6 @@
 """DB のテーブル定義。
 
-列と制約の根拠は specs/001-admin-auth/data-model.md を参照。
+列と制約の根拠は specs/001-admin-auth/data-model.md と specs/002-ai-chat/data-model.md を参照。
 ID は UUIDv4、日時はタイムゾーンなしの UTC で保存する。
 """
 
@@ -8,7 +8,17 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import CHAR, DateTime, Enum, ForeignKey, MetaData, String, UniqueConstraint
+from sqlalchemy import (
+    CHAR,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.mysql import TINYINT
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -37,6 +47,9 @@ EntryKind = Literal["resident", "admin"]
 DisabledReason = Literal["manual", "too_many_failures"]
 JoinStatus = Literal["pending", "approved", "rejected"]
 NameStatus = Literal["pending", "approved", "rejected", "withdrawn"]
+EndReason = Literal["resident", "idle"]
+MessageRole = Literal["resident", "ai"]
+MessageKind = Literal["message", "greeting", "farewell"]
 
 
 def new_id() -> str:
@@ -233,3 +246,47 @@ class NameRequest(Base):
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime)
 
     resident: Mapped[Resident] = relationship()
+
+
+class Conversation(Base):
+    """利用者と AI の1回の会話(specs/002-ai-chat/data-model.md)。"""
+
+    __tablename__ = "conversations"
+    __table_args__ = TABLE_ARGS
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=new_id)
+    resident_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("residents.id"))
+    # 終わっていない間は resident_id と同じ値、終えたら NULL にする。MySQL には条件付きの
+    # UNIQUE がないので、この列の UNIQUE で「利用者ごとに終わっていない会話は1つ」を
+    # 構造で保証する(FR-007)。NULL どうしは重複とみなされない
+    open_resident_id: Mapped[str | None] = mapped_column(CHAR(36), unique=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # 最後にメッセージを保存した時刻。無操作で終える判定に使う(FR-006、C8)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime)
+    end_reason: Mapped[EndReason | None] = mapped_column(
+        Enum("resident", "idle", name="conversation_end_reason")
+    )
+    # 返事を作っている間だけ値を持つ。1台の端末が同時に送れる要求を1つにするため(FR-019、C6)
+    generating_since: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ConversationMessage(Base):
+    """会話の中の1回の発言。"""
+
+    __tablename__ = "conversation_messages"
+    __table_args__ = (UniqueConstraint("conversation_id", "seq"), TABLE_ARGS)
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=new_id)
+    conversation_id: Mapped[str] = mapped_column(CHAR(36), ForeignKey("conversations.id"))
+    # 日時は秒までなので、同じ秒の利用者のメッセージと返事の順を決めるために持つ
+    seq: Mapped[int] = mapped_column(Integer)
+    role: Mapped[MessageRole] = mapped_column(Enum("resident", "ai", name="message_role"))
+    # greeting と farewell は決まった文(C9)。往復数と推論に渡す履歴は message だけで数える
+    kind: Mapped[MessageKind] = mapped_column(
+        Enum("message", "greeting", "farewell", name="message_kind")
+    )
+    content: Mapped[str] = mapped_column(String(1000))
+    # 推論が途中で失敗し、返事が途中までのときに True
+    interrupted: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

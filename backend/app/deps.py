@@ -14,7 +14,7 @@ from app import clock, errors
 from app.config import get_settings
 from app.db import get_db
 from app.errors import ApiError
-from app.models import Admin, AdminSession, Device, Membership, NameRequest
+from app.models import Admin, AdminSession, Device, Membership, NameRequest, Resident
 from app.security import hash_token
 
 ADMIN_COOKIE = "kikumimi_admin"
@@ -154,6 +154,23 @@ def current_device(request: Request, db: Db) -> Device:
 
 
 CurrentDevice = Annotated[Device, Depends(current_device)]
+
+
+def current_resident(device: CurrentDevice) -> Resident:
+    """端末に結びついた利用者を返す(002 の FR-028)。
+
+    確認待ち、却下、未登録の端末は、Cookie のない端末と同じ 401 にする。画面はどれも
+    001 の端末の状態で振り分け直すので、区別して返す必要がないためである。
+
+    Raises:
+        ApiError: 401 `device_not_found`。
+    """
+    if device.resident is None:
+        raise ApiError(401, errors.DEVICE_NOT_FOUND)
+    return device.resident
+
+
+CurrentResident = Annotated[Resident, Depends(current_resident)]
 
 
 def no_device_in_use(request: Request, db: Db) -> None:

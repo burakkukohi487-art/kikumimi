@@ -7,8 +7,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import CareGroup, Device, NameRequest, Resident
-from tests.conftest import Factory
+from app.models import (
+    CareGroup,
+    Conversation,
+    ConversationMessage,
+    Device,
+    NameRequest,
+    Resident,
+)
+from tests.conftest import Factory, RecordingFakeModel
 
 
 @pytest.fixture
@@ -76,6 +83,31 @@ class TestRemoveResident:
         )
         # 同名の申請ではなく、新しい利用者として登録される
         assert response.status_code == 201
+
+    def test_conversations_are_removed_with_resident(
+        self,
+        factory: Factory,
+        new_client: Callable[[], TestClient],
+        group: CareGroup,
+        db: Session,
+        fake_llm: RecordingFakeModel,
+    ) -> None:
+        # 会話の記録も消え、他の利用者の会話は残る(002 の FR-027)
+        member = factory.admin()
+        factory.membership(group, member, "member")
+        admin = factory.login(new_client(), member)
+        clients = {}
+        for name in ("たろう", "はなこ"):
+            resident = factory.resident(group, name)
+            client = factory.use_device(new_client(), factory.device(group, resident))
+            client.post("/api/chat/conversation")
+            client.post("/api/chat/conversation/messages", json={"content": "こんにちは"})
+            clients[name] = resident
+
+        assert remove(admin, group, clients["たろう"].id).status_code == 204
+
+        assert db.scalars(select(Conversation.resident_id)).all() == [clients["はなこ"].id]
+        assert count(db, ConversationMessage) == 3
 
     def test_other_group_resident_looks_missing(
         self, factory: Factory, new_client: Callable[[], TestClient], group: CareGroup, db: Session

@@ -15,13 +15,13 @@ dependencies = [
     "pydantic-settings~=2.11",
     # EmailStr の形式検証に使う(FR-002)
     "pydantic[email]~=2.12",
+    # 推論用の PC の Ollama を呼ぶ(002 の C1)。FastAPI の TestClient も使う
+    "httpx~=0.28",
 ]
 
 [dependency-groups]
 dev = [
     "pytest~=9.0",
-    # FastAPI の TestClient が使う
-    "httpx~=0.28",
     "ruff~=0.14",
 ]
 
