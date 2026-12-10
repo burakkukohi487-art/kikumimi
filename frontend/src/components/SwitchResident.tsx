@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { api, ApiError } from "@/lib/api";
 import { residentMessage } from "@/lib/messages";
@@ -9,6 +9,11 @@ import { residentMessage } from "@/lib/messages";
 type Props = {
   /** 今の利用者のユーザー名。確認の文言に使う。 */
   name: string;
+  /**
+   * 確認していない間だけ出す、画面の主な操作(「おはなしする」など)。確認の間は
+   * 「このまま使う」だけを主な操作にするため、隠す(plan.md の 1画面の主な操作は1つ)。
+   */
+  children?: ReactNode;
 };
 
 /**
@@ -17,7 +22,7 @@ type Props = {
  * 押し間違えても登録が消えないよう、確認では「このまま使う」を主な操作にする。
  * 解除しても利用者の登録は残り、同じ入口の入力画面へ戻る。
  */
-export function SwitchResident({ name }: Props) {
+export function SwitchResident({ name, children }: Props) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -46,11 +51,14 @@ export function SwitchResident({ name }: Props) {
 
   if (!confirming) {
     return (
-      <p>
-        <button className="resident-secondary" type="button" onClick={() => setConfirming(true)}>
-          利用者を切り替える
-        </button>
-      </p>
+      <>
+        {children}
+        <p>
+          <button className="resident-secondary" type="button" onClick={() => setConfirming(true)}>
+            利用者を切り替える
+          </button>
+        </p>
+      </>
     );
   }
 
