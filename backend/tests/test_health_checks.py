@@ -17,6 +17,14 @@ QUESTIONS = "/api/device/health-questions"
 CHECKS = "/api/device/health-checks"
 HOME = "/api/device/home"
 
+# 版2として足す質問。答えている途中の変更を再現するため
+PAIN_QUESTIONS = [
+    {
+        "text": "痛いところは",
+        "choices": [{"text": "ない", "negative": False}, {"text": "ある", "negative": True}],
+    }
+]
+
 
 @pytest.fixture
 def group(factory: Factory) -> CareGroup:
@@ -99,7 +107,7 @@ class TestQuestions:
             db,
             group,
             2,
-            [{"text": "痛いところは", "choices": [{"text": "ない", "negative": False}, {"text": "ある", "negative": True}]}],
+            PAIN_QUESTIONS,
         )
         data = device.get(QUESTIONS).json()
         assert data["question_set_id"] == newer
@@ -203,7 +211,7 @@ class TestCreate:
             db,
             group,
             2,
-            [{"text": "痛いところは", "choices": [{"text": "ない", "negative": False}, {"text": "ある", "negative": True}]}],
+            PAIN_QUESTIONS,
         )
 
         response = device.post(CHECKS, json=body(old, [0, 2, 0]))

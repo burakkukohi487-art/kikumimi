@@ -4,10 +4,20 @@
 """
 
 import unicodedata
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    StrictInt,
+)
 
 
 def _utc_iso(value: datetime) -> str:
@@ -89,6 +99,33 @@ def _short_name(value: str) -> str:
     if not 1 <= len(value) <= 20:
         raise ValueError("名前は前後の空白を除いて1〜20文字")
     return value
+
+
+def _optional_text(max_length: int) -> Callable[[str | None], str | None]:
+    """書かなくてもよい文(自由記入、要望の短い文)の検証を作る(005 research R9)。
+
+    名前(`_short_name`)と同じく NFC にそろえ、前後の空白を除いて文字(コードポイント)で
+    数える。画面(frontend/src/lib/text.ts の `textLength`)も同じ数え方で入力を止めるので、
+    そろえないと画面で入力できた文がここで拒まれてしまう。
+
+    Args:
+        max_length: 文字数の上限。
+
+    Returns:
+        省略、`null`、空の文字列、空白だけを None にし、上限を超えれば ValueError を投げる関数。
+    """
+
+    def validate(value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = unicodedata.normalize("NFC", value).strip()
+        if not value:
+            return None
+        if len(value) > max_length:
+            raise ValueError(f"前後の空白を除いて{max_length}文字以内")
+        return value
+
+    return validate
 
 
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
@@ -322,3 +359,58 @@ class NotificationsOut(BaseModel):
     pending_join_requests: int
     pending_name_requests: int
     disabled_entries: list[Literal["resident", "admin"]]
+    # 005: すべての記録を通知する(FR-015)。マイナスの答えを含むものは画面で目立たせる
+    unconfirmed_health_checks: int
+    unconfirmed_negative_health_checks: int
+
+
+# ---------- 005: 利用者の端末からの体調の記録 ----------
+
+HealthNote = Annotated[str | None, AfterValidator(_optional_text(200))]
+
+
+class DeviceHomeOut(BaseModel):
+    """利用者の `/home` に出す状態(005 FR-005、FR-027)。"""
+
+    checked_today: bool
+    # 24時間以内に送った要望。要望の機能(US2)で中身を返す
+    wishes: list = Field(default_factory=list)
+
+
+class DeviceQuestionOut(BaseModel):
+    """利用者に見せる質問1つ。
+
+    どの答えがマイナスかは返さない。端末に知らせると、送信内容を書き換えて職員への
+    通知を逃れる手がかりになるためである(005 research R3)。
+    """
+
+    text: str
+    choices: list[str]
+
+
+class DeviceHealthQuestionsOut(BaseModel):
+    """利用者が答える質問の一式。送るときに `question_set_id` を添えてもらう。"""
+
+    question_set_id: str
+    questions: list[DeviceQuestionOut]
+
+
+class HealthCheckCreate(_Input):
+    """体調の記録の入力(005 contracts/api.md)。
+
+    答えは番号だけを受け取り、言葉とマイナスかどうかは backend が版から写す(research R3)。
+    """
+
+    # 画面が入力を始めるときに作る。同じ値の再送を1回分として扱う(research R4)
+    submission_id: UUID
+    question_set_id: str = Field(max_length=36)
+    # "1" や true を番号として受け取らない。送信側の誤りを、別の答えとして保存しないため
+    answers: list[StrictInt]
+    note: HealthNote = None
+
+
+class HealthCheckCreatedOut(BaseModel):
+    """保存した記録。画面は `has_negative` で「職員さんにお知らせしました」を出す(FR-006)。"""
+
+    id: str
+    has_negative: bool
