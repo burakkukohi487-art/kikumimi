@@ -4,10 +4,14 @@
 """
 
 import unicodedata
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
+
+# 項目の言葉は frontend が持つ(lib/messages.ts)。値は DB の ENUM と同じものを使う
+from app.models import WishCategory, WishStatus
 
 
 def _utc_iso(value: datetime) -> str:
@@ -89,6 +93,35 @@ def _short_name(value: str) -> str:
     if not 1 <= len(value) <= 20:
         raise ValueError("名前は前後の空白を除いて1〜20文字")
     return value
+
+
+def _optional_text(max_length: int) -> AfterValidator:
+    """利用者が任意で書く文(自由記入、要望の短い文)の検証を作る(005 research R9)。
+
+    名前と同じく NFC にそろえ、前後の空白を除いてから文字(コードポイント)で数える。
+    画面(frontend/src/lib/text.ts の textLength)も同じ数え方で上限を止めるので、
+    絵文字などで画面と数が食い違わない。省略、`null`、空の文字列、空白だけは、どれも
+    「書かなかった」として None にそろえる。
+
+    Args:
+        max_length: 上限の文字数。
+
+    Returns:
+        `str | None` の値に付ける検証。
+    """
+
+    def validate(value: str | None) -> str | None:
+        if value is None:
+            return None
+        # str.strip は全角の空白も取り除く
+        value = unicodedata.normalize("NFC", value).strip()
+        if not value:
+            return None
+        if len(value) > max_length:
+            raise ValueError(f"前後の空白を除いて{max_length}文字まで")
+        return value
+
+    return AfterValidator(validate)
 
 
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
@@ -322,3 +355,77 @@ class NotificationsOut(BaseModel):
     pending_join_requests: int
     pending_name_requests: int
     disabled_entries: list[Literal["resident", "admin"]]
+    # 005: 要望は誰でも対応できるので、オーナーとメンバーに同じ実数を返す(FR-015)
+    open_wishes: int
+
+
+# ---------- 005: 要望 ----------
+
+WishNote = Annotated[str | None, _optional_text(100)]
+
+
+class PersonRef(BaseModel):
+    """一覧の行に添える、利用者や管理者の ID と名前。"""
+
+    id: str
+    name: str
+
+
+class WishCreate(_Input):
+    """利用者の端末からの要望の送信(FR-007、FR-026)。
+
+    `submission_id` は画面が入力を始めるときに作り、送り直しても同じ値を使う。
+    同じ値が重ねて届いたら1回分だけ保存する(FR-019、research R4)。
+    """
+
+    submission_id: uuid.UUID
+    category: WishCategory
+    note: WishNote = None
+
+
+class WishCreatedOut(BaseModel):
+    """要望の送信の応答。"""
+
+    id: str
+
+
+class DeviceWishOut(BaseModel):
+    """利用者の画面に出す、自分の要望(FR-027)。
+
+    対応した管理者は返さない。利用者に必要なのは、届いたか対応されたかだけである。
+    """
+
+    id: str
+    category: WishCategory
+    note: str | None
+    status: WishStatus
+    created_at: UtcDatetime
+
+
+class DeviceHomeOut(BaseModel):
+    """利用者の画面(/home)の表示に使う値。"""
+
+    # 今日の体調の記録が済んでいるか(FR-005)
+    checked_today: bool
+    # 24時間以内に送った要望。新しい順
+    wishes: list[DeviceWishOut]
+
+
+class WishOut(BaseModel):
+    """管理画面の要望の1行。"""
+
+    id: str
+    resident: PersonRef
+    category: WishCategory
+    note: str | None
+    status: WishStatus
+    created_at: UtcDatetime
+    done_by: PersonRef | None
+    done_at: UtcDatetime | None
+
+
+class WishPageOut(BaseModel):
+    """要望の一覧の1ページ(research R8)。"""
+
+    items: list[WishOut]
+    has_more: bool

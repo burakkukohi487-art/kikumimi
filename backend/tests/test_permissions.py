@@ -5,8 +5,10 @@ API ごとに「未ログイン、非所属、申請中、メンバー、オー�
 失敗するので、ルーターを追加したストーリーでは必ず表の行も追加する。
 """
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from urllib.parse import urlencode
 
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
@@ -40,6 +42,8 @@ class Case:
         expect: 立場ごとの期待値。数値なら成功のステータス、文字列ならエラーコード。
         body: 送る JSON の本文。`World.values` から本文を作る関数でもよい。
         params: パスの変数に入れる値の名前。`World.values` のキー。
+        query: 問い合わせの項目。必須の項目がある API で、検証の 422 ではなく権限の
+            判定を確かめるために付ける。
     """
 
     method: str
@@ -47,6 +51,7 @@ class Case:
     expect: dict[str, int | str]
     body: dict | Callable[[dict[str, str]], dict] | None = None
     params: dict[str, str] = field(default_factory=dict)
+    query: dict[str, str] = field(default_factory=dict)
 
     @property
     def id(self) -> str:
@@ -223,6 +228,23 @@ CASES: list[Case] = [
     ),
     Case("POST", "/api/device/withdraw", device_only(200)),
     Case("POST", "/api/device/acknowledge", device_only(200)),
+    # --- 005: 利用者の画面と要望 ---
+    # 記録と要望は、利用者に結びついた端末からだけ受け付ける(005 FR-023)
+    Case("GET", "/api/device/home", device_only(200)),
+    Case(
+        "POST",
+        "/api/device/wishes",
+        device_only(201),
+        body=lambda _: {"submission_id": str(uuid.uuid4()), "category": "drink"},
+    ),
+    # 要望の対応は日々の業務なので、メンバーも扱える
+    Case(
+        "GET",
+        "/api/groups/{group_id}/wishes",
+        members(200),
+        params=GROUP,
+        query={"status": "open"},
+    ),
 ]
 
 
@@ -273,7 +295,8 @@ class World:
 
     def path(self, case: Case) -> str:
         values = {name: self.values[key] for name, key in case.params.items()}
-        return case.path.format(**values)
+        path = case.path.format(**values)
+        return f"{path}?{urlencode(case.query)}" if case.query else path
 
 
 def _routes() -> set[tuple[str, str]]:
