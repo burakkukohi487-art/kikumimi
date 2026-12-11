@@ -92,7 +92,7 @@ description: "体調記録・要望フォームの実装タスク"
 - [X] T025 [US1] `frontend/src/app/(resident)/health/page.tsx` を作成する。`/home` と同じく端末の状態を確かめ、登録済みでなければ振り分ける。`GET /api/device/health-questions` を SSR で取得して `HealthCheckForm` に渡す。途中で質問が変わっても、送るまでこの質問を使う(spec の Edge Cases)
 - [X] T026 [US1] `frontend/src/app/(resident)/home/page.tsx` に、「きょうの体調」の大きなボタン(`/health` へ)、`GET /api/device/home` の `checked_today` による「きょうの体調は、おくってあります」、「急ぐときは職員さんを呼んでください」を足す。001 のあいさつと「利用者を切り替える」は残す(research R10)
 - [X] T027 [US1] `frontend/src/components/NotificationBanner.tsx` に、「未確認の体調の記録が N 件あります(うちマイナスの答えを含むもの M 件)」を足す。M が1以上なら、ほかの通知より目立つ表示にする。記録の画面へのリンクは US4 で足す
-- [X] T028 [US1] `frontend/e2e/resident-a11y.spec.ts` に、`/home` と `/health` の各段階の文字とボタンの実寸(本文24px以上、ボタン64px以上)とタブレットの画面幅の確認を足す(FR-017)
+- [X] T028 [US1] `frontend/e2e/resident-a11y.spec.ts` に、`/home` と `/health` の各段階の文字とボタンの実寸(本文24px以上、ボタン64px以上)とスマホの画面幅の確認を足す(FR-017)
 
 **Checkpoint**: 利用者が体調を記録でき、管理画面の通知に数が出る。US1 の試験がすべて通る
 
@@ -210,7 +210,7 @@ description: "体調記録・要望フォームの実装タスク"
 - [ ] T070 [P] `README.md` の機能の一覧に、体調の記録、要望、毎日の質問の設定を足す(`README.md` は main への直接コミットも許されるが、ここでは機能ブランチで変更する)
 - [ ] T071 [P] `specs/005-health-requests/contracts/api.md` と `contracts/screens.md` を、実装で決めた細部(エラーコード、問い合わせの項目、文言)と食い違いがないか見直し、違いがあれば文書か実装を直す
 - [ ] T072 全体の自動試験と静的検査を実行する(`docker compose exec backend uv run pytest`、`uv run ruff check .`、`docker compose exec frontend npm run lint`、`npx tsc --noEmit`、`npx playwright test`)
-- [ ] T073 `specs/005-health-requests/quickstart.md` の手動の確認シナリオ1〜5を実行し、結果を記録する。可能ならタブレットかスマホの実機でも `/home`、`/health`、`/wish` を確かめる(001 の quickstart の「スマホやタブレットの実機で試す」)
+- [ ] T073 `specs/005-health-requests/quickstart.md` の手動の確認シナリオ1〜5を実行し、結果を記録する。可能ならスマホの実機でも `/home`、`/health`、`/wish` を確かめる(001 の quickstart の「スマホの実機で試す」)
 
 ---
 
