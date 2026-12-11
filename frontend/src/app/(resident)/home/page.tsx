@@ -1,13 +1,18 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DeviceTouch } from "@/components/DeviceTouch";
 import { SwitchResident } from "@/components/SwitchResident";
 import { deviceDestination, getDeviceState } from "@/lib/device";
+import { residentFormMessages } from "@/lib/messages";
+import { isStatus, serverGet } from "@/lib/server-api";
+import type { DeviceHome } from "@/lib/types";
 
 /**
  * 利用者画面。登録済みの端末で、入力なしで表示する(FR-019)。
  *
- * 会話などの機能は、後の spec でここに加える。
+ * 005 で体調の記録の入口を置く。入口は同じ重みのメニューとして並べ、そこから先の画面で
+ * 主な操作を1つにする(005 research R10)。
  */
 export default async function ResidentHome() {
   const device = await getDeviceState();
@@ -16,11 +21,30 @@ export default async function ResidentHome() {
     redirect(deviceDestination(device));
   }
 
+  let home: DeviceHome;
+  try {
+    home = await serverGet<DeviceHome>("/api/device/home");
+  } catch (error) {
+    // 状態を確かめた直後に、有効期間が過ぎたか登録が解除された。開き直して振り分ける
+    if (isStatus(error, 401)) {
+      redirect("/home");
+    }
+    throw error;
+  }
+
   return (
     <main className="resident">
       <DeviceTouch />
       <h1>{device.name}さん、こんにちは</h1>
-      <p>この端末は、{device.name}さんが使えるようになっています。</p>
+      <nav className="resident-menu" aria-label="メニュー">
+        <Link className="resident-menu-button" href="/health">
+          きょうの体調
+        </Link>
+      </nav>
+      {home.checked_today && (
+        <p className="resident-notice">{residentFormMessages.checked_today}</p>
+      )}
+      <p>{residentFormMessages.call_staff}</p>
       <SwitchResident name={device.name} />
     </main>
   );
