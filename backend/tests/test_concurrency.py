@@ -4,6 +4,7 @@
 なるので、行ロックが効いていなければ、回数の取りこぼしや重複が起きる。
 """
 
+import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -12,7 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Device, JoinRequest, Membership, NameRequest, Resident
+from app.models import Device, HealthCheck, JoinRequest, Membership, NameRequest, Resident
 from tests.conftest import Factory
 
 
@@ -367,3 +368,34 @@ class TestNameRequests:
             assert status == "withdrawn"
             assert statuses[0] == 409
             assert bound == old.device.id
+
+
+class TestHealthCheckSubmission:
+    def test_same_submission_at_once_is_saved_once(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        # 通信の再送が先の送信の処理中に届いても、1件だけ保存する(005 FR-019、SC-005)
+        group = factory.group(factory.admin())
+        device = factory.device(group, factory.resident(group, "たろう"))
+        clients = [factory.use_device(new_client(), device) for _ in range(4)]
+        set_id = clients[0].get("/api/device/health-questions").json()["question_set_id"]
+        payload = {
+            "submission_id": str(uuid.uuid4()),
+            "question_set_id": set_id,
+            "answers": [2, 0, 0],
+        }
+        responses: list = [None] * len(clients)
+
+        def sender(index: int) -> Callable[[], int]:
+            def call() -> int:
+                responses[index] = clients[index].post("/api/device/health-checks", json=payload)
+                return responses[index].status_code
+
+            return call
+
+        statuses = run_together([sender(i) for i in range(len(clients))])
+
+        assert sorted(statuses) == [200] * (len(clients) - 1) + [201]
+        assert len({r.json()["id"] for r in responses}) == 1
+        assert all(r.json()["has_negative"] is True for r in responses)
+        assert count(db, HealthCheck) == 1
