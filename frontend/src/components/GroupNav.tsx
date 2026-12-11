@@ -12,6 +12,7 @@ export function GroupNav({ group }: { group: Group }) {
   return (
     <nav className="admin-nav" aria-label="グループのメニュー">
       <Link href={base}>利用者一覧</Link>
+      <Link href={`${base}/wishes`}>おねがい</Link>
       <Link href={`${base}/invites`}>招待コード</Link>
       <Link href={`${base}/requests`}>申請</Link>
       <Link href={`${base}/members`}>メンバー</Link>

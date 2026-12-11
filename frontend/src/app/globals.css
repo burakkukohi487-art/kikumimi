@@ -171,6 +171,117 @@ body {
   background: var(--surface);
 }
 
+.resident h2 {
+  font-size: 28px;
+  margin: 0;
+}
+
+/* 横に並べる、目立たない操作(「もどる」と「やめる」など) */
+.resident-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/*
+ * /home の入口(005 research R10)。メニューとして並べるので、1画面に1つの主な操作の
+ * ボタン(.resident-primary)とは別にし、どれも同じ大きさで選べるようにする
+ */
+.resident-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resident-menu-item {
+  font-size: 30px;
+  font-weight: bold;
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  text-decoration: none;
+}
+
+.resident-menu-item:focus-visible {
+  outline: 4px solid var(--fg);
+  outline-offset: 3px;
+}
+
+/* 答えや項目を選ぶボタン。選ぶことが主な操作なので、どれも同じ大きさにそろえる */
+.resident-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resident-choice {
+  font: inherit;
+  font-size: 28px;
+  font-weight: bold;
+  min-height: 80px;
+  width: 100%;
+  padding: 12px 20px;
+  border: 3px solid var(--primary);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+/* 確かめる画面で、選んだ項目を大きく見せる */
+.resident-chosen {
+  border: 3px solid var(--primary);
+  border-radius: 16px;
+  padding: 16px 20px;
+  background: var(--surface);
+}
+
+.resident-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resident-wishes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resident-wishes li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+}
+
+.resident-wish-category {
+  font-weight: bold;
+}
+
+.resident-wish-status {
+  color: var(--muted);
+}
+
+.resident-wish-status.done {
+  color: var(--fg);
+  font-weight: bold;
+}
+
 /* ---------- 管理画面 ---------- */
 
 .admin {

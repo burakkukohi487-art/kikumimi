@@ -18,7 +18,7 @@ type Props = {
 };
 
 /**
- * グループの通知。未処理の申請と、入力ミスで無効になったコードを知らせる。
+ * グループの通知。未対応の要望、未処理の申請、入力ミスで無効になったコードを知らせる。
  *
  * 通知は API が毎回導出するので、処理や再発行が済めば次の取得で消える。
  */
@@ -44,9 +44,19 @@ export function NotificationBanner({ groupId, role, initial }: Props) {
   }, [groupId, router]);
 
   const base = `/admin/groups/${groupId}`;
-  const { pending_join_requests, pending_name_requests, disabled_entries } = notifications;
+  const { pending_join_requests, pending_name_requests, disabled_entries, open_wishes } =
+    notifications;
   const items: React.ReactNode[] = [];
 
+  // 利用者が待っている要望を、申請や入口の知らせより先に出す
+  if (open_wishes > 0) {
+    items.push(
+      <li key="wishes">
+        未対応のおねがいが {open_wishes} 件あります。
+        <Link href={`${base}/wishes`}>おねがいを見る</Link>
+      </li>,
+    );
+  }
   if (pending_name_requests > 0) {
     items.push(
       <li key="name">
