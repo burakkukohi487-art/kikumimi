@@ -135,15 +135,15 @@ description: "体調記録・要望フォームの実装タスク"
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T042 [P] [US3] `backend/tests/test_wishes.py` に試験を足す: `done` で `status`、`done_by`、`done_at` が入り、通知の数が減ること(FR-010)、すでに対応済みなら 409 `already_done`(FR-011)、`reopen` で未対応に戻り `done_by` と `done_at` が NULL になり通知に戻ること、未対応のものの `reopen` は 409 `already_open`、他のグループの要望の ID は 404 `not_found`、`GET ?status=done` が対応した日時の新しい順に対応した管理者の名前を返すこと、`GET /api/device/home` の状態が `done` に変わること
-- [ ] T043 [P] [US3] `backend/tests/test_concurrency.py` に、2人の管理者が同じ要望を同時に対応済みにすると、片方だけが200で、もう片方が 409 `already_done` になる試験を足す(SC-006)
-- [ ] T044 [P] [US3] `frontend/e2e/wish-admin.spec.ts` を作成する: 「対応済みにする」で未対応の一覧から消えて対応済みの一覧に管理者の名前と日時が出ること、通知の数が減ること、利用者の `/home` を開き直すと「職員さんが対応しました」が出ること、「未対応に戻す」で元に戻り利用者の表示も「職員さんに届いています」に戻ること、別の管理者のブラウザで古い画面から「対応済みにする」を押すと「ほかの管理者がすでに操作しました」が出て画面が取り直されること(SC-008)
+- [X] T042 [P] [US3] `backend/tests/test_wishes.py` に試験を足す: `done` で `status`、`done_by`、`done_at` が入り、通知の数が減ること(FR-010)、すでに対応済みなら 409 `already_done`(FR-011)、`reopen` で未対応に戻り `done_by` と `done_at` が NULL になり通知に戻ること、未対応のものの `reopen` は 409 `already_open`、他のグループの要望の ID は 404 `not_found`、`GET ?status=done` が対応した日時の新しい順に対応した管理者の名前を返すこと、`GET /api/device/home` の状態が `done` に変わること
+- [X] T043 [P] [US3] `backend/tests/test_concurrency.py` に、2人の管理者が同じ要望を同時に対応済みにすると、片方だけが200で、もう片方が 409 `already_done` になる試験を足す(SC-006)
+- [X] T044 [P] [US3] `frontend/e2e/wish-admin.spec.ts` を作成する: 「対応済みにする」で未対応の一覧から消えて対応済みの一覧に管理者の名前と日時が出ること、通知の数が減ること、利用者の `/home` を開き直すと「職員さんが対応しました」が出ること、「未対応に戻す」で元に戻り利用者の表示も「職員さんに届いています」に戻ること、別の管理者のブラウザで古い画面から「対応済みにする」を押すと「ほかの管理者がすでに操作しました」が出て画面が取り直されること(SC-008)
 
 ### Implementation for User Story 3
 
-- [ ] T045 [US3] `backend/app/services/wishes.py` に `mark_done(db, group_id, wish_id, admin)` と `reopen(db, group_id, wish_id)` を足す。`UPDATE ... WHERE id=? AND group_id=? AND status='open'`(戻すときは `status='done'`)の更新件数で最初の操作だけを有効にし、0件なら同じグループにあるかで 404 `not_found` と 409 `already_done`/`already_open` を分ける(research R5。001 の `decide_join_request` と同じ形)
-- [ ] T046 [US3] `backend/app/routers/wishes.py` に `POST /api/groups/{group_id}/wishes/{wish_id}/done` と `/reopen` を足し、200 で要望1件(`WishOut`)を返す。`backend/tests/test_permissions.py` に2行を `members(200)` で足す
-- [ ] T047 [US3] `frontend/src/components/WishList.tsx` と `frontend/src/app/admin/groups/[id]/wishes/page.tsx` に、対応済みの一覧(対応した日時の新しい順、対応した管理者の名前と日時、「さらに表示」)と、未対応の行の「対応済みにする」、対応済みの行の「未対応に戻す」を足す。409 では「ほかの管理者がすでに操作しました」を出して `router.refresh()`、404 は `isStaleView` で取り直す
+- [X] T045 [US3] `backend/app/services/wishes.py` に `mark_done(db, group_id, wish_id, admin)` と `reopen(db, group_id, wish_id)` を足す。`UPDATE ... WHERE id=? AND group_id=? AND status='open'`(戻すときは `status='done'`)の更新件数で最初の操作だけを有効にし、0件なら同じグループにあるかで 404 `not_found` と 409 `already_done`/`already_open` を分ける(research R5。001 の `decide_join_request` と同じ形)
+- [X] T046 [US3] `backend/app/routers/wishes.py` に `POST /api/groups/{group_id}/wishes/{wish_id}/done` と `/reopen` を足し、200 で要望1件(`WishOut`)を返す。`backend/tests/test_permissions.py` に2行を `members(200)` で足す
+- [X] T047 [US3] `frontend/src/components/WishList.tsx` と `frontend/src/app/admin/groups/[id]/wishes/page.tsx` に、対応済みの一覧(対応した日時の新しい順、対応した管理者の名前と日時、「さらに表示」)と、未対応の行の「対応済みにする」、対応済みの行の「未対応に戻す」を足す。409 では「ほかの管理者がすでに操作しました」を出して `router.refresh()`、404 は `isStaleView` で取り直す
 
 **Checkpoint**: 要望が届き、対応され、その結果が利用者に返る
 
