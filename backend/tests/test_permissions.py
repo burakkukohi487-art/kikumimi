@@ -245,6 +245,18 @@ CASES: list[Case] = [
         params=GROUP,
         query={"status": "open"},
     ),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/wishes/{wish_id}/done",
+        members(200),
+        params={**GROUP, "wish_id": "open_wish_id"},
+    ),
+    Case(
+        "POST",
+        "/api/groups/{group_id}/wishes/{wish_id}/reopen",
+        members(200),
+        params={**GROUP, "wish_id": "done_wish_id"},
+    ),
 ]
 
 
@@ -271,6 +283,9 @@ class World:
         device = factory.device(self.group, resident)
         # 別の端末が「たろう」を入力して、確認待ちになっている
         name_request = factory.name_request(self.group, resident, factory.device(self.group))
+        # 対応済みにする操作と戻す操作の、それぞれの対象
+        open_wish = factory.wish(resident)
+        done_wish = factory.wish(resident, status="done", done_by=owner)
 
         self.clients: dict[str, TestClient] = {
             "anon": new_client(),
@@ -291,6 +306,8 @@ class World:
             "owner_id": owner.id,
             "join_request_id": join.id,
             "name_request_id": name_request.id,
+            "open_wish_id": open_wish.id,
+            "done_wish_id": done_wish.id,
         }
 
     def path(self, case: Case) -> str:

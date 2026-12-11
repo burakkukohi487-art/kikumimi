@@ -353,3 +353,139 @@ class TestAdminList:
 
         assert response.status_code == 422
         assert response.json() == {"error": {"code": "validation_error"}}
+
+
+class TestDone:
+    """要望を対応済みにする・未対応に戻す(005 US3。FR-009〜011)。"""
+
+    def action(self, scene: Scene, wish_id: str, name: str) -> httpx.Response:
+        return scene.admin.post(f"{scene.list_path}/{wish_id}/{name}")
+
+    def notifications(self, scene: Scene) -> int:
+        return scene.admin.get(f"/api/groups/{scene.group.id}/notifications").json()["open_wishes"]
+
+    def test_mark_done(
+        self, scene: Scene, factory: Factory, frozen_clock: FrozenClock, db: Session
+    ) -> None:
+        wish = factory.wish(scene.resident, note="お茶")
+        assert self.notifications(scene) == 1
+
+        response = self.action(scene, wish.id, "done")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["id"] == wish.id
+        assert body["status"] == "done"
+        assert body["done_by"] == {"id": scene.owner.id, "name": scene.owner.name}
+        assert body["done_at"] == frozen_clock.now.isoformat() + "Z"
+        assert body["resident"] == {"id": scene.resident.id, "name": "たろう"}
+        saved = db.get(Wish, wish.id)
+        assert (saved.status, saved.done_by, saved.done_at) == (
+            "done",
+            scene.owner.id,
+            frozen_clock.now,
+        )
+        # 対応済みにすると、未対応の一覧と通知から消える(FR-010)
+        assert self.notifications(scene) == 0
+        open_items = scene.admin.get(scene.list_path, params={"status": "open"}).json()["items"]
+        assert open_items == []
+
+    def test_member_can_mark_done(
+        self, scene: Scene, factory: Factory, new_client: Callable[[], TestClient]
+    ) -> None:
+        member = factory.admin()
+        factory.membership(scene.group, member, "member")
+        wish = factory.wish(scene.resident)
+
+        response = factory.login(new_client(), member).post(f"{scene.list_path}/{wish.id}/done")
+
+        assert response.status_code == 200
+        assert response.json()["done_by"]["id"] == member.id
+
+    def test_already_done(self, scene: Scene, factory: Factory, db: Session) -> None:
+        other = factory.admin()
+        wish = factory.wish(scene.resident, status="done", done_by=other)
+
+        response = self.action(scene, wish.id, "done")
+
+        # 先に対応した管理者の記録を上書きしない(FR-011)
+        assert response.status_code == 409
+        assert response.json() == {"error": {"code": "already_done"}}
+        assert db.get(Wish, wish.id).done_by == other.id
+
+    def test_reopen(self, scene: Scene, factory: Factory, db: Session) -> None:
+        wish = factory.wish(scene.resident, status="done", done_by=scene.owner)
+        assert self.notifications(scene) == 0
+
+        response = self.action(scene, wish.id, "reopen")
+
+        assert response.status_code == 200
+        body = response.json()
+        assert (body["status"], body["done_by"], body["done_at"]) == ("open", None, None)
+        saved = db.get(Wish, wish.id)
+        assert (saved.status, saved.done_by, saved.done_at) == ("open", None, None)
+        assert self.notifications(scene) == 1
+
+    def test_already_open(self, scene: Scene, factory: Factory) -> None:
+        wish = factory.wish(scene.resident)
+
+        response = self.action(scene, wish.id, "reopen")
+
+        assert response.status_code == 409
+        assert response.json() == {"error": {"code": "already_open"}}
+
+    @pytest.mark.parametrize("name", ["done", "reopen"])
+    def test_other_group_looks_like_a_missing_wish(
+        self, scene: Scene, factory: Factory, db: Session, name: str
+    ) -> None:
+        # 他のグループの要望の ID は、存在しない ID と同じ 404 にする(FR-024)
+        other_group = factory.group(factory.admin(), name="よそのグループ")
+        status = "open" if name == "done" else "done"
+        other = factory.wish(
+            factory.resident(other_group, "よその人"),
+            status=status,
+            done_by=factory.admin() if status == "done" else None,
+        )
+        missing = str(uuid.uuid4())
+
+        for wish_id in (other.id, missing):
+            response = self.action(scene, wish_id, name)
+            assert response.status_code == 404
+            assert response.json() == {"error": {"code": "not_found"}}
+        assert db.get(Wish, other.id).status == status
+
+    def test_done_list_newest_first_with_the_admin(
+        self,
+        scene: Scene,
+        factory: Factory,
+        frozen_clock: FrozenClock,
+        new_client: Callable[[], TestClient],
+    ) -> None:
+        member = factory.admin(name="さとう")
+        factory.membership(scene.group, member, "member")
+        member_client = factory.login(new_client(), member)
+        first = factory.wish(scene.resident, created_at=frozen_clock.now - timedelta(hours=1))
+        second = factory.wish(scene.resident, created_at=frozen_clock.now - timedelta(hours=2))
+
+        assert self.action(scene, first.id, "done").status_code == 200
+        frozen_clock.advance(minutes=5)
+        assert member_client.post(f"{scene.list_path}/{second.id}/done").status_code == 200
+
+        items = scene.admin.get(scene.list_path, params={"status": "done"}).json()["items"]
+
+        # 対応した日時の新しい順。送った日時の順ではない(FR-012)
+        assert [w["id"] for w in items] == [second.id, first.id]
+        assert items[0]["done_by"] == {"id": member.id, "name": "さとう"}
+        assert items[1]["done_by"] == {"id": scene.owner.id, "name": scene.owner.name}
+
+    def test_resident_home_shows_the_status(self, scene: Scene) -> None:
+        wish_id = scene.send().json()["id"]
+
+        def status() -> str:
+            return scene.device.get("/api/device/home").json()["wishes"][0]["status"]
+
+        assert status() == "open"
+        assert self.action(scene, wish_id, "done").status_code == 200
+        assert status() == "done"
+        assert self.action(scene, wish_id, "reopen").status_code == 200
+        assert status() == "open"
