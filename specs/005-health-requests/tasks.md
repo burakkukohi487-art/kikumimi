@@ -106,22 +106,22 @@ description: "体調記録・要望フォームの実装タスク"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T029 [P] [US2] `backend/tests/test_wishes.py` を作成する: `POST /api/device/wishes` が201で未対応として保存すること、項目が5つ以外なら 422、短い文の正規化と100文字の上限(101文字は 422)と空白だけは NULL(FR-026)、「そのほか」でも文なしで送れること、同じ項目を続けて送るとそれぞれ保存されること(spec の Edge Cases)、同じ `submission_id` の再送は200で同じ `id`(FR-019)、`GET /api/device/home` の `wishes` が24時間以内の自分の要望だけを新しい順に返し、24時間を1秒過ぎたものを含まないこと(FR-027。`frozen_clock`)、`GET /api/groups/{id}/wishes?status=open` が古い順に利用者の名前、項目、文、送った日時を返すこと(FR-012)、他のグループの要望を含まないこと(FR-024)
-- [ ] T030 [P] [US2] `backend/tests/test_notifications.py` に `open_wishes` の数え方の試験を足す。`backend/tests/test_device_access.py` に要望の送信の 401 の試験を足す
-- [ ] T031 [P] [US2] `frontend/e2e/wish.spec.ts` を作成する: 「おねがい」で5つの項目が出ること、項目を選ぶと確かめる画面になること、文なし・ありで送ると「職員さんに伝えました」が出て `/home` に戻り「職員さんに届いています」が出ること、「やめる」で何も送られないこと、「おねがい」から送るまで文なしで3回の操作であること(SC-002)、管理画面の通知と要望の画面に内容が出ること
+- [X] T029 [P] [US2] `backend/tests/test_wishes.py` を作成する: `POST /api/device/wishes` が201で未対応として保存すること、項目が5つ以外なら 422、短い文の正規化と100文字の上限(101文字は 422)と空白だけは NULL(FR-026)、「そのほか」でも文なしで送れること、同じ項目を続けて送るとそれぞれ保存されること(spec の Edge Cases)、同じ `submission_id` の再送は200で同じ `id`(FR-019)、`GET /api/device/home` の `wishes` が24時間以内の自分の要望だけを新しい順に返し、24時間を1秒過ぎたものを含まないこと(FR-027。`frozen_clock`)、`GET /api/groups/{id}/wishes?status=open` が古い順に利用者の名前、項目、文、送った日時を返すこと(FR-012)、他のグループの要望を含まないこと(FR-024)
+- [X] T030 [P] [US2] `backend/tests/test_notifications.py` に `open_wishes` の数え方の試験を足す。`backend/tests/test_device_access.py` に要望の送信の 401 の試験を足す
+- [X] T031 [P] [US2] `frontend/e2e/wish.spec.ts` を作成する: 「おねがい」で5つの項目が出ること、項目を選ぶと確かめる画面になること、文なし・ありで送ると「職員さんに伝えました」が出て `/home` に戻り「職員さんに届いています」が出ること、「やめる」で何も送られないこと、「おねがい」から送るまで文なしで3回の操作であること(SC-002)、管理画面の通知と要望の画面に内容が出ること
 
 ### Implementation for User Story 2
 
-- [ ] T032 [US2] `backend/app/schemas.py` に `WishCreate`(`submission_id`、`category` は `WishCategory`、`note` は1〜100文字で空白だけなら None)、`WishCreatedOut`(`id`)、`DeviceWishOut`(`id`、`category`、`note`、`status`、`created_at`)、`WishOut`(contracts/api.md の管理画面の形。`resident: {id, name}`、`done_by: {id, name} | None`)、`WishPageOut`(`items`、`has_more`)を足す。`DeviceHomeOut.wishes` を `list[DeviceWishOut]` にし、`NotificationsOut` に `open_wishes: int` を足す
-- [ ] T033 [US2] `backend/app/services/wishes.py` を作成する。`create_wish(db, resident, body)`(記録と同じ `submission_id` の扱い。research R4)、`recent_wishes(db, resident_id)`(`created_at` が `clock.utcnow()` の24時間前より後のもの、新しい順)、`list_wishes(db, group_id, status, offset, limit)`(`open` は `created_at` の古い順、`done` は `done_at` の新しい順。同じ時刻は `id` で並べる。`limit + 1` 件を読んで `has_more` を求める。research R8)
-- [ ] T034 [US2] `backend/app/routers/device_forms.py` に `POST /api/device/wishes` を足し、`GET /api/device/home` で `recent_wishes` を返す。`backend/app/routers/wishes.py` を作成して `GET /api/groups/{group_id}/wishes`(`status` は `open` または `done` の必須の問い合わせ、`offset` 0以上、`limit` 1〜100・既定50)を `CurrentMembership` で実装し、`backend/app/main.py` に登録する。`backend/tests/test_permissions.py` に2行を足す(`device_only(201)` と `members(200)`)
-- [ ] T035 [US2] `backend/app/services/requests.py` の `notifications` で、グループの `status='open'` の要望の数を `open_wishes` として返す
-- [ ] T036 [P] [US2] `frontend/src/components/WishForm.tsx` を作成する(client component)。contracts/screens.md の「要望の流れ」のとおり、5つの項目の大きなボタン、選ぶと確かめる画面(選んだ項目を大きく表示、`CountedTextarea` の上限100、「これでおくる」、小さな「もどる」と「やめる」)。`submission_id`、送信中の無効化、失敗時の再送の案内、401 の振り分けは `HealthCheckForm` と同じ。成功したら「職員さんに伝えました」を出して `/home` に戻る
-- [ ] T037 [US2] `frontend/src/app/(resident)/wish/page.tsx` を作成し、端末の状態を確かめて `WishForm` を表示する
-- [ ] T038 [US2] `frontend/src/app/(resident)/home/page.tsx` に「おねがい」の大きなボタン(`/wish` へ)と、24時間以内の要望の一覧(項目の言葉、短い文、状態の言葉。FR-027)を足す
-- [ ] T039 [US2] `frontend/src/components/WishList.tsx` と `frontend/src/app/admin/groups/[id]/wishes/page.tsx` を作成し、未対応の要望を古い順に、利用者の名前、項目、短い文、送った日時(日本時間)とともに表示する。50件を超えたら「さらに表示」で続きを読み込み、ID で重複を除く。対応の操作は US3 で足す。`frontend/src/components/GroupNav.tsx` に「おねがい」を足す
-- [ ] T040 [US2] `frontend/src/components/NotificationBanner.tsx` に「未対応のおねがいが N 件あります」と要望の画面へのリンクを足す
-- [ ] T041 [US2] `frontend/e2e/resident-a11y.spec.ts` に `/wish` の各段階と、要望の一覧を足した `/home` の確認を足す
+- [X] T032 [US2] `backend/app/schemas.py` に `WishCreate`(`submission_id`、`category` は `WishCategory`、`note` は1〜100文字で空白だけなら None)、`WishCreatedOut`(`id`)、`DeviceWishOut`(`id`、`category`、`note`、`status`、`created_at`)、`WishOut`(contracts/api.md の管理画面の形。`resident: {id, name}`、`done_by: {id, name} | None`)、`WishPageOut`(`items`、`has_more`)を足す。`DeviceHomeOut.wishes` を `list[DeviceWishOut]` にし、`NotificationsOut` に `open_wishes: int` を足す
+- [X] T033 [US2] `backend/app/services/wishes.py` を作成する。`create_wish(db, resident, body)`(記録と同じ `submission_id` の扱い。research R4)、`recent_wishes(db, resident_id)`(`created_at` が `clock.utcnow()` の24時間前より後のもの、新しい順)、`list_wishes(db, group_id, status, offset, limit)`(`open` は `created_at` の古い順、`done` は `done_at` の新しい順。同じ時刻は `id` で並べる。`limit + 1` 件を読んで `has_more` を求める。research R8)
+- [X] T034 [US2] `backend/app/routers/device_forms.py` に `POST /api/device/wishes` を足し、`GET /api/device/home` で `recent_wishes` を返す。`backend/app/routers/wishes.py` を作成して `GET /api/groups/{group_id}/wishes`(`status` は `open` または `done` の必須の問い合わせ、`offset` 0以上、`limit` 1〜100・既定50)を `CurrentMembership` で実装し、`backend/app/main.py` に登録する。`backend/tests/test_permissions.py` に2行を足す(`device_only(201)` と `members(200)`)
+- [X] T035 [US2] `backend/app/services/requests.py` の `notifications` で、グループの `status='open'` の要望の数を `open_wishes` として返す
+- [X] T036 [P] [US2] `frontend/src/components/WishForm.tsx` を作成する(client component)。contracts/screens.md の「要望の流れ」のとおり、5つの項目の大きなボタン、選ぶと確かめる画面(選んだ項目を大きく表示、`CountedTextarea` の上限100、「これでおくる」、小さな「もどる」と「やめる」)。`submission_id`、送信中の無効化、失敗時の再送の案内、401 の振り分けは `HealthCheckForm` と同じ。成功したら「職員さんに伝えました」を出して `/home` に戻る
+- [X] T037 [US2] `frontend/src/app/(resident)/wish/page.tsx` を作成し、端末の状態を確かめて `WishForm` を表示する
+- [X] T038 [US2] `frontend/src/app/(resident)/home/page.tsx` に「おねがい」の大きなボタン(`/wish` へ)と、24時間以内の要望の一覧(項目の言葉、短い文、状態の言葉。FR-027)を足す
+- [X] T039 [US2] `frontend/src/components/WishList.tsx` と `frontend/src/app/admin/groups/[id]/wishes/page.tsx` を作成し、未対応の要望を古い順に、利用者の名前、項目、短い文、送った日時(日本時間)とともに表示する。50件を超えたら「さらに表示」で続きを読み込み、ID で重複を除く。対応の操作は US3 で足す。`frontend/src/components/GroupNav.tsx` に「おねがい」を足す
+- [X] T040 [US2] `frontend/src/components/NotificationBanner.tsx` に「未対応のおねがいが N 件あります」と要望の画面へのリンクを足す
+- [X] T041 [US2] `frontend/e2e/resident-a11y.spec.ts` に `/wish` の各段階と、要望の一覧を足した `/home` の確認を足す
 
 **Checkpoint**: US1 と US2 がそれぞれ単独で動く。利用者は体調と要望の両方を送れる(MVP)
 
