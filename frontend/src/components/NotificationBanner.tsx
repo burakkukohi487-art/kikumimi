@@ -18,7 +18,7 @@ type Props = {
 };
 
 /**
- * グループの通知。未処理の申請と、入力ミスで無効になったコードを知らせる。
+ * グループの通知。未処理の申請、入力ミスで無効になったコード、未確認の体調の記録を知らせる。
  *
  * 通知は API が毎回導出するので、処理や再発行が済めば次の取得で消える。
  */
@@ -44,8 +44,29 @@ export function NotificationBanner({ groupId, role, initial }: Props) {
   }, [groupId, router]);
 
   const base = `/admin/groups/${groupId}`;
-  const { pending_join_requests, pending_name_requests, disabled_entries } = notifications;
+  const {
+    pending_join_requests,
+    pending_name_requests,
+    disabled_entries,
+    unconfirmed_health_checks,
+    unconfirmed_negative_health_checks,
+  } = notifications;
   const items: React.ReactNode[] = [];
+
+  // すべての記録を通知する(005 FR-015)。マイナスの答えを含むものがあれば、見落とさないよう
+  // 先頭に置いて目立たせる。記録の画面へのリンクは、記録の一覧(US4)で足す
+  if (unconfirmed_health_checks > 0) {
+    const urgent = unconfirmed_negative_health_checks > 0;
+    items.push(
+      <li key="health" className={urgent ? "admin-notice-urgent" : undefined}>
+        未確認の体調の記録が {unconfirmed_health_checks} 件あります
+        {urgent && (
+          <strong>(うちマイナスの答えを含むもの {unconfirmed_negative_health_checks} 件)</strong>
+        )}
+        。
+      </li>,
+    );
+  }
 
   if (pending_name_requests > 0) {
     items.push(
