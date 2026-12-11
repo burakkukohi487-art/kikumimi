@@ -1,13 +1,14 @@
-"""利用者の要望の受け付けと一覧(005 US2。FR-007〜012、FR-019、FR-027)。"""
+"""利用者の要望の受け付け、一覧、対応(005 US2、US3。FR-007〜012、FR-019、FR-027)。"""
 
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app import clock
-from app.models import Resident, Wish, WishStatus
+from app import clock, errors
+from app.errors import ApiError
+from app.models import Admin, Resident, Wish, WishStatus
 from app.schemas import DeviceWishOut, PersonRef, WishCreate, WishOut, WishPageOut
 
 # 利用者の画面に、自分が送った要望を出す期間(FR-027)。それより前のものは、職員が
@@ -115,6 +116,108 @@ def wish_out(wish: Wish) -> WishOut:
         created_at=wish.created_at,
         done_by=PersonRef(id=wish.doer.id, name=wish.doer.name) if wish.doer else None,
         done_at=wish.done_at,
+    )
+
+
+def _change_status(
+    db: Session,
+    group_id: str,
+    wish_id: str,
+    *,
+    expected: WishStatus,
+    values: dict[str, object],
+    conflict: str,
+) -> WishOut:
+    """要望の状態を、今の状態が `expected` のときだけ変える(research R5)。
+
+    `UPDATE ... WHERE status=<expected>` の更新件数で、最初の操作だけを有効にする。
+    2人の管理者が同時に押しても、記録される対応者は1人に決まり、後の人には先に
+    操作されたことを伝えられる。001 の `decide_join_request` と同じ形である。
+
+    Args:
+        db: DB の Session。
+        group_id: パスのグループの ID。要望は必ずこのグループの中で探す(FR-024)。
+        wish_id: 要望の ID。
+        expected: 変える前の状態。
+        values: 更新する列と値。
+        conflict: すでに変わっていたときのエラーコード。
+
+    Returns:
+        変えた後の要望。
+
+    Raises:
+        ApiError: 404 `not_found`(このグループの要望ではない)、409 `conflict` のコード。
+    """
+    updated = db.execute(
+        update(Wish)
+        .where(Wish.id == wish_id, Wish.group_id == group_id, Wish.status == expected)
+        .values(**values)
+    ).rowcount
+    if updated == 0:
+        db.rollback()
+        exists = db.scalar(select(Wish.id).where(Wish.id == wish_id, Wish.group_id == group_id))
+        # 他のグループの要望の ID は、存在しない ID と同じ応答にする(FR-024)
+        if exists is None:
+            raise ApiError(404, errors.NOT_FOUND)
+        raise ApiError(409, conflict)
+    db.commit()
+    wish = db.scalars(
+        select(Wish)
+        .where(Wish.id == wish_id)
+        .options(joinedload(Wish.resident), joinedload(Wish.doer))
+        .execution_options(populate_existing=True)
+    ).one()
+    return wish_out(wish)
+
+
+def mark_done(db: Session, group_id: str, wish_id: str, admin: Admin) -> WishOut:
+    """要望を対応済みにし、対応した管理者と日時を残す(FR-009、FR-010)。
+
+    Args:
+        db: DB の Session。
+        group_id: パスのグループの ID。
+        wish_id: 要望の ID。
+        admin: 対応した管理者。
+
+    Returns:
+        対応済みにした要望。
+
+    Raises:
+        ApiError: 404 `not_found`、409 `already_done`(FR-011)。
+    """
+    return _change_status(
+        db,
+        group_id,
+        wish_id,
+        expected="open",
+        values={"status": "done", "done_by": admin.id, "done_at": clock.utcnow()},
+        conflict=errors.ALREADY_DONE,
+    )
+
+
+def reopen(db: Session, group_id: str, wish_id: str) -> WishOut:
+    """押し間違いなどで対応済みにした要望を、未対応に戻す。
+
+    対応者と日時は消す。残すと、未対応なのに誰かが対応したように見えるためである。
+
+    Args:
+        db: DB の Session。
+        group_id: パスのグループの ID。
+        wish_id: 要望の ID。
+
+    Returns:
+        未対応に戻した要望。
+
+    Raises:
+        ApiError: 404 `not_found`、409 `already_open`。
+    """
+    return _change_status(
+        db,
+        group_id,
+        wish_id,
+        expected="done",
+        values={"status": "open", "done_by": None, "done_at": None},
+        conflict=errors.ALREADY_OPEN,
     )
 
 
