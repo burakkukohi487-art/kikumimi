@@ -7,6 +7,7 @@ import {
   setupGroup,
   setupGroupWithResident,
   startResident,
+  uniqueName,
 } from "./helpers";
 
 /**
@@ -175,9 +176,13 @@ test("利用者画面(/home)と切り替えの確認", async ({ page, context, b
   await expect(page.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
   let measured = await measure(page);
   expectReadable(measured);
-  // 切り替えは目立たせない(FR-021)。主な操作として置かない
+  // /home は入口を並べるメニューにする(005 research R10)。切り替えは目立たせない(FR-021)。
+  // どちらも1つだけの主な操作としては置かない
   expect(measured.primaryCount).toBe(0);
   expect(measured.inputCount).toBe(0);
+  await expect(page.getByRole("navigation", { name: "メニュー" }).getByRole("link")).not.toHaveCount(
+    0,
+  );
 
   await page.getByRole("button", { name: "利用者を切り替える" }).click();
   await expect(page.getByRole("button", { name: "このまま使う" })).toBeVisible();
@@ -185,6 +190,45 @@ test("利用者画面(/home)と切り替えの確認", async ({ page, context, b
   expectReadable(measured);
   // 押し間違えても登録が消えないよう、主な操作は「このまま使う」だけにする
   expect(measured.primaryCount).toBe(1);
+});
+
+test("要望の画面(/wish)の各段階と、要望を送った後の /home", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const entry = await prepareEntry(browser);
+  expect(await startResident(context, entry.path, uniqueName(), entry.code)).toBe(201);
+
+  // 項目を選ぶ: 5つの項目が同じ大きさで並び、どれか1つを選ぶ
+  await page.goto("/wish");
+  await expect(page.getByRole("button", { name: "そのほか", exact: true })).toBeVisible();
+  let measured = await measure(page);
+  expectReadable(measured);
+  expect(measured.primaryCount).toBe(0);
+  expect(measured.inputCount).toBe(0);
+
+  // 確かめる: 主な操作は「これでおくる」だけ。入力欄は短い文の1つ
+  await page.getByRole("button", { name: "部屋が暑い・寒い", exact: true }).click();
+  await page.getByLabel("ひとこと").fill("あ".repeat(100));
+  measured = await measure(page);
+  expectReadable(measured);
+  expect(measured.primaryCount).toBe(1);
+  expect(measured.inputCount).toBe(1);
+
+  // お礼
+  await page.getByRole("button", { name: "これでおくる" }).click();
+  await expect(page.getByText("職員さんに伝えました")).toBeVisible();
+  measured = await measure(page);
+  expectReadable(measured);
+  expect(measured.primaryCount).toBe(1);
+
+  // 100文字の文を含む要望の一覧を出しても、読みやすさを保ち、はみ出さない
+  await page.goto("/home");
+  await expect(page.getByRole("region", { name: "おくったおねがい" })).toBeVisible();
+  measured = await measure(page);
+  expectReadable(measured);
+  expect(measured.primaryCount).toBe(0);
 });
 
 test("確認待ち(/pending)", async ({ page, context, browser }) => {
