@@ -6,7 +6,7 @@ import { newContext, pathOf, PASSWORD, registerAdmin, setupGroup, uniqueName } f
  * 画面の JS が読み込み終わる前に入力しても、入力が失われない。
  *
  * ハイドレーション前に入力した値は React の状態で上書きされて消え、送信も行われない。
- * 起動直後のサーバーで admin-auth の試験がときどき落ちた原因である。遅いタブレットの
+ * 起動直後のサーバーで admin-auth の試験がときどき落ちた原因である。遅いスマホの
  * 利用者にも起きるので、JS の読み込みを遅らせて、入力欄が準備できてから使えることを確かめる。
  */
 

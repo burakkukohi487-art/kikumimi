@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "話し相手と見守りの kikumimi",
 };
 
-/** スマホやタブレットで、画面の幅に合わせて表示する。拡大は妨げない(利用者が文字を大きくできるように)。 */
+/** スマホで、画面の幅に合わせて表示する。拡大は妨げない(利用者が文字を大きくできるように)。 */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
