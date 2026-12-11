@@ -171,6 +171,86 @@ body {
   background: var(--surface);
 }
 
+/* ---------- 005: 体調の記録と要望 ---------- */
+
+/* /home の入口(「きょうの体調」など)。どれも同じ重みのメニューなので、主な操作
+   (resident-primary)とは別にし、大きさだけそろえる(005 research R10) */
+.resident-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resident-menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 12px 20px;
+  border-radius: 16px;
+  background: var(--primary);
+  color: var(--primary-fg);
+  font-size: 30px;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.resident-menu-button:focus-visible,
+.resident-choice:focus-visible {
+  outline: 4px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.resident-progress {
+  color: var(--muted);
+}
+
+.resident h1:focus {
+  outline: none;
+}
+
+/* 質問の答え。答えを選ぶことがその画面の主な操作なので、どれも大きく同じ形にする */
+.resident-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resident-choice {
+  font: inherit;
+  font-size: 30px;
+  font-weight: bold;
+  min-height: 88px;
+  width: 100%;
+  padding: 12px 20px;
+  border: 3px solid var(--primary);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+}
+
+/* 「もどる」で戻ったときに、前に選んだ答えが分かるようにする。色だけに頼らず、
+   HealthCheckForm が印(✓)も付ける */
+.resident-choice[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+/* 「もどる」「やめる」。主な操作より小さく、目立たない場所に置く(005 research R10) */
+.resident-subactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.resident-form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
 /* ---------- 管理画面 ---------- */
 
 .admin {
@@ -420,4 +500,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* マイナスの答えを含む記録の通知(005 FR-015)。色だけに頼らず、太字と左の線でも区別する */
+.admin-notice-urgent {
+  color: var(--danger);
+  font-weight: bold;
+  border-left: 4px solid var(--danger);
+  padding-left: 8px;
+  margin-left: -12px;
 }
