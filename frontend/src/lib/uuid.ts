@@ -1,8 +1,8 @@
 /**
  * 送信の ID(`submission_id`)に使う UUIDv4 を作る(005 research R4)。
  *
- * `crypto.randomUUID` は安全なコンテキスト(HTTPS か localhost)でしか使えない。施設の
- * タブレットからは LAN の IP アドレスの HTTP で開くことがあるので、どこでも使える
+ * `crypto.randomUUID` は安全なコンテキスト(HTTPS か localhost)でしか使えない。利用者の
+ * 端末からは LAN の IP アドレスの HTTP で開くことがあるので、どこでも使える
  * `crypto.getRandomValues` から作る。
  *
  * @returns UUIDv4 の文字列。
