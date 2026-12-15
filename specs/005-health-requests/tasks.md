@@ -296,4 +296,4 @@ Task: "T051 frontend/e2e/isolation.spec.ts に他グループの画面の試験"
 
 ## Phase 9: Convergence
 
-- [ ] T074 `frontend/src/components/HealthCheckForm.tsx` の答えのボタンと「これでおくる」を、001 の `useHydrated`(`frontend/src/lib/hydration.ts`)で画面の準備ができるまで押せないようにする。JS の読み込みが遅いスマホで、準備の前に押した答えが黙って失われないようにするため。`frontend/e2e/before-hydration.spec.ts` に、JS の読み込みを遅らせても `/health` で答えて送れることの確認を足す per FR-017(partial)
+- [X] T074 `frontend/src/components/HealthCheckForm.tsx` の答えのボタンと「これでおくる」を、001 の `useHydrated`(`frontend/src/lib/hydration.ts`)で画面の準備ができるまで押せないようにする。JS の読み込みが遅いスマホで、準備の前に押した答えが黙って失われないようにするため。`frontend/e2e/before-hydration.spec.ts` に、JS の読み込みを遅らせても `/health` で答えて送れることの確認を足す per FR-017(partial)
