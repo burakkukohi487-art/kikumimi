@@ -16,6 +16,16 @@ const NOTE_MAX = 200;
 /** お礼を出してから `/home` に戻るまでの時間。読み終える前に消えないよう、数秒おく。 */
 const RETURN_HOME_MS = 6_000;
 
+/**
+ * 画面を切り替えた直後に、答えと「もどる」の押下を受け付けない時間。
+ *
+ * 反応がないと思って素早く2回押すと、2回目が次の画面の同じ位置のボタン(次の質問の答えや
+ * 「もどる」)を押したことになり、選んでいない答えで進んでしまう。スマホは2回のタップを
+ * そのまま2回のクリックにするので、ダブルタップの間隔より少し長く止める。「次へ」ボタンを
+ * 足す方法は、操作が1回増えて SC-001(既定の3問で5回以内)を満たせないので使わない。
+ */
+const STEP_GUARD_MS = 400;
+
 type Props = {
   /** 画面を開いたときに取得した質問。送るまでこの質問を使う(spec の Edge Cases)。 */
   questions: DeviceHealthQuestions;
@@ -45,6 +55,12 @@ export function HealthCheckForm({ questions }: Props) {
   // 準備(ハイドレーション)の前に押した答えは、何も起きずに失われる。押しても進まないと
   // 利用者が戸惑うので、準備ができるまでボタンを押せないようにする(001 の useHydrated)
   const hydrated = useHydrated();
+  // 画面を切り替えた直後の短い間、答えと「もどる」を押せなくする(STEP_GUARD_MS)。
+  // 押下を黙って捨てるのではなく disabled にするので、2回目のタップは次の画面に届かない
+  const [stepLocked, setStepLocked] = useState(false);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(unlockTimer.current), []);
 
   // 画面が切り替わったら見出しに移り、読み上げでも新しい質問が分かるようにする
   useEffect(() => {
@@ -65,9 +81,17 @@ export function HealthCheckForm({ questions }: Props) {
     return () => clearTimeout(timer);
   }, [result, goHome]);
 
+  /** 画面を `next` に切り替え、直後の短い間は答えと「もどる」を押せなくする。 */
+  function moveTo(next: number) {
+    setStep(next);
+    setStepLocked(true);
+    clearTimeout(unlockTimer.current);
+    unlockTimer.current = setTimeout(() => setStepLocked(false), STEP_GUARD_MS);
+  }
+
   function choose(index: number) {
     setAnswers((current) => current.map((value, i) => (i === step ? index : value)));
-    setStep(step + 1);
+    moveTo(step + 1);
   }
 
   async function onSubmit(event: React.FormEvent) {
@@ -122,7 +146,8 @@ export function HealthCheckForm({ questions }: Props) {
       className="resident-secondary"
       type="button"
       onClick={() => router.push("/home")}
-      disabled={!hydrated}
+      // 送信中にやめると、やめたつもりでも記録が保存されるので押せないようにする
+      disabled={!hydrated || submitting}
     >
       やめる
     </button>
@@ -131,8 +156,8 @@ export function HealthCheckForm({ questions }: Props) {
     <button
       className="resident-secondary"
       type="button"
-      onClick={() => setStep(step - 1)}
-      disabled={submitting}
+      onClick={() => moveTo(step - 1)}
+      disabled={submitting || stepLocked}
     >
       もどる
     </button>
@@ -156,7 +181,7 @@ export function HealthCheckForm({ questions }: Props) {
               type="button"
               aria-pressed={answers[step] === index}
               onClick={() => choose(index)}
-              disabled={!hydrated}
+              disabled={!hydrated || stepLocked}
             >
               {/* 選んだことは aria-pressed で伝わるので、印は読み上げない */}
               {answers[step] === index && <span aria-hidden="true">✓ </span>}
