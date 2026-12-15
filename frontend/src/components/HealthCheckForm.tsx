@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CountedTextarea } from "@/components/CountedTextarea";
 import { api, ApiError } from "@/lib/api";
+import { useHydrated } from "@/lib/hydration";
 import { residentFormMessages } from "@/lib/messages";
 import type { DeviceHealthQuestions, HealthCheckCreated } from "@/lib/types";
 import { newUuid } from "@/lib/uuid";
@@ -41,6 +42,9 @@ export function HealthCheckForm({ questions }: Props) {
   const [failed, setFailed] = useState(false);
   const [result, setResult] = useState<HealthCheckCreated | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // 準備(ハイドレーション)の前に押した答えは、何も起きずに失われる。押しても進まないと
+  // 利用者が戸惑うので、準備ができるまでボタンを押せないようにする(001 の useHydrated)
+  const hydrated = useHydrated();
 
   // 画面が切り替わったら見出しに移り、読み上げでも新しい質問が分かるようにする
   useEffect(() => {
@@ -114,7 +118,12 @@ export function HealthCheckForm({ questions }: Props) {
   }
 
   const quit = (
-    <button className="resident-secondary" type="button" onClick={() => router.push("/home")}>
+    <button
+      className="resident-secondary"
+      type="button"
+      onClick={() => router.push("/home")}
+      disabled={!hydrated}
+    >
       やめる
     </button>
   );
@@ -147,6 +156,7 @@ export function HealthCheckForm({ questions }: Props) {
               type="button"
               aria-pressed={answers[step] === index}
               onClick={() => choose(index)}
+              disabled={!hydrated}
             >
               {/* 選んだことは aria-pressed で伝わるので、印は読み上げない */}
               {answers[step] === index && <span aria-hidden="true">✓ </span>}
@@ -179,7 +189,7 @@ export function HealthCheckForm({ questions }: Props) {
           {residentFormMessages.send_failed}
         </p>
       )}
-      <button className="resident-primary" type="submit" disabled={submitting}>
+      <button className="resident-primary" type="submit" disabled={submitting || !hydrated}>
         これでおくる
       </button>
       <div className="resident-subactions">
