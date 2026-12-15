@@ -132,6 +132,21 @@ test("「もどる」で前の答えが選ばれた状態で戻る", async () =>
   await expect(choice("ない")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("答えや「もどる」を素早く2回押しても、次の質問まで進んだり戻ったりしない", async () => {
+  // 反応がないと思って2回押すことがある。次の画面の同じ位置のボタンを押したことにしない
+  await page.goto("/health");
+  await choice("げんき").dblclick();
+  await expect(question("よく眠れましたか")).toBeVisible();
+  for (const text of ["よく眠れた", "ふつう", "眠れなかった"]) {
+    await expect(choice(text)).toHaveAttribute("aria-pressed", "false");
+  }
+
+  await choice("よく眠れた").click();
+  await expect(question("食欲はありますか")).toBeVisible();
+  await page.getByRole("button", { name: "もどる" }).dblclick();
+  await expect(question("よく眠れましたか")).toBeVisible();
+});
+
 test("「やめる」では何も保存しない", async () => {
   await page.goto("/home");
   await page.getByRole("link", { name: "きょうの体調" }).click();
@@ -177,8 +192,9 @@ test("送信中は押せず、失敗しても答えと文が残り、送り直�
 
   const send = page.getByRole("button", { name: "これでおくる" });
   await send.click();
-  // 送信中は押せない
+  // 送信中は押せない。「やめる」も押せない(やめたつもりで保存されるのを防ぐ)
   await expect(send).toBeDisabled();
+  await expect(page.getByRole("button", { name: "やめる" })).toBeDisabled();
   release();
 
   await expect(page.getByText(FAILED)).toBeVisible();
