@@ -24,9 +24,10 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      // 施設では利用者にタブレットを渡すことを想定するので、その画面幅でも確かめる
-      name: "tablet",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 768, height: 1024 }, hasTouch: true },
+      // 利用者はスマホで使うので、その画面幅とタッチ操作でも確かめる。
+      // Pixel 7 は Chromium で動くので、入れるブラウザを増やさずに済む
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
     },
   ],
 });

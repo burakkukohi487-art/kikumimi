@@ -1,6 +1,6 @@
 """端末の状態と、同名の申請・参加申請。"""
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app import clock, errors
@@ -385,17 +385,18 @@ def my_join_requests(db: Session, admin: Admin) -> list[MyJoinRequestOut]:
 
 
 def notifications(db: Session, member: Membership) -> NotificationsOut:
-    """グループの通知を導出する(FR-013、FR-025、FR-036、R9)。
+    """グループの通知を導出する(FR-013、FR-025、FR-036、R9、005 FR-015)。
 
-    通知のテーブルは持たない。未処理の申請と無効になった入口から毎回数えるので、
-    処理や再発行が済むと通知は自然に消える。
+    通知のテーブルは持たない。未処理の申請、無効になった入口、未確認の体調の記録から
+    毎回数えるので、処理や再発行、確認が済むと通知は自然に消える。
 
     Args:
         db: DB の Session。
         member: 通知を見る管理者の所属。
 
     Returns:
-        通知。参加申請の件数は、処理できるオーナーにだけ実数を返す。
+        通知。参加申請の件数は、処理できるオーナーにだけ実数を返す。体調の記録の件数は
+        オーナーとメンバーのどちらにも実数を返す。
     """
     pending_join = 0
     if member.role == "owner":
@@ -419,8 +420,19 @@ def notifications(db: Session, member: Membership) -> NotificationsOut:
             )
         )
     )
+    # 未確認の記録の数と、そのうちマイナスの答えを含むものの数を1回の問い合わせで数える
+    # (005 FR-015、research R7)。`(group_id, confirmed_at)` の索引で絞り込める
+    unconfirmed, unconfirmed_negative = db.execute(
+        select(
+            func.count(),
+            func.coalesce(func.sum(case((HealthCheck.has_negative, 1), else_=0)), 0),
+        ).where(HealthCheck.group_id == member.group_id, HealthCheck.confirmed_at.is_(None))
+    ).one()
     return NotificationsOut(
         pending_join_requests=pending_join,
         pending_name_requests=pending_name,
         disabled_entries=[kind for kind in ("resident", "admin") if kind in disabled],
+        unconfirmed_health_checks=unconfirmed,
+        # MySQL の SUM は Decimal を返すので int にそろえる
+        unconfirmed_negative_health_checks=int(unconfirmed_negative),
     )

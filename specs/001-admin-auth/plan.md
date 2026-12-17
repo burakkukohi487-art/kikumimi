@@ -23,7 +23,7 @@
 
 **Testing**: backend は pytest + FastAPI TestClient(実 MySQL に接続)、frontend は Playwright。ほかに ruff、tsc、ESLint。範囲は下の「テスト方針」を参照
 
-**Target Platform**: docker compose で動く Linux コンテナと、タブレット等のモダンブラウザ
+**Target Platform**: docker compose で動く Linux コンテナと、スマホのモダンブラウザ
 
 **Project Type**: Web アプリケーション(モノレポ)
 
@@ -66,7 +66,7 @@ spec の受け入れシナリオ、エッジケース、SC を自動試験で網
 |---|---|---|
 | `admin-auth.spec.ts` | 登録、ログイン、失敗表示、ログアウト、未ログイン時の移動、`next` の安全性 | US1 |
 | `resident-start.spec.ts` | 入力、エラー表示、入力値の保持、再訪、切り替えと取り消し、入口以外と無効な入口の案内 | US2、SC-002、SC-003 |
-| `resident-a11y.spec.ts` | 文字とボタンの実寸、画面内の操作数、タブレットの画面幅 | FR-022、FR-023 |
+| `resident-a11y.spec.ts` | 文字とボタンの実寸、画面内の操作数、スマホの画面幅 | FR-022、FR-023 |
 | `isolation.spec.ts` | 他グループと利用者の端末から管理画面が見えないこと、グループの切り替え(モーダル、同じ画面のまま移る)、利用者の登録解除、管理者と利用者の同時利用の拒否 | US3、FR-008、FR-044、FR-047、SC-004、SC-005 |
 | `invites.spec.ts` | コードと QR の表示、リンクとコードのコピー、コード入りの入口、役割による表示の違い、発行、無効化、参加申請、権限の付与と取り消し、除外と脱退 | US4、FR-046 |
 | `name-request.spec.ts` | 別の端末での申請、自動更新、承認、却下、取り下げ、旧端末の解除 | US5 |
@@ -75,7 +75,7 @@ spec の受け入れシナリオ、エッジケース、SC を自動試験で網
 
 - 利用者の端末と管理者は、別のブラウザコンテキストで表現する。
 - 試験ごとに固有のメールアドレスとグループを API で作り、試験の間で状態を共有しない。
-- Chromium のデスクトップとタブレットの画面幅で実行する。
+- Chromium のデスクトップとスマホの画面幅で実行する。
 - 30分の期限と同時操作は backend で確かめ、Playwright では扱わない。
 
 ## Constitution Check

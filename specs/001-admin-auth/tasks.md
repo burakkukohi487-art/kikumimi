@@ -65,7 +65,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T019 [P] `frontend/src/lib/api.ts`(ブラウザ用)と `frontend/src/lib/server-api.ts`(SSR 用)を作成する。SSR 用は `BACKEND_URL` へ Cookie を付けて問い合わせ、`cache: "no-store"` にする。どちらもエラーを `{status, code}` の形に変換する。ブラウザ用は 401 `not_authenticated` を受け取ったら `/admin/login?next=<現在のパス>` へ移動する(操作中にログインが切れた場合に、ログイン後に元の画面へ戻すため)
 - [X] T020 [P] `frontend/src/lib/messages.ts` にエラーコードと文言の対応を作成する。利用者向けは contracts/screens.md の文言を使う: 「コードをもう一度確かめてみましょう」(`invalid_code`)、「職員さんに伝えましょう」(`code_unavailable`)、「職員さんが確認しています。少しお待ちください」(確認待ち)、「同じお名前の方がいらっしゃるようです。フルネームやあだ名で教えてください」(却下)
 - [X] T021 [P] `frontend/src/app/layout.tsx`、`frontend/src/app/globals.css`、`frontend/src/app/not-found.tsx` を作成する。`lang="ja"` を指定し、利用者画面の基準(本文24px以上、ボタンの高さ64px以上)を CSS のクラスにする。`not-found.tsx` にはグループの有無がわかる情報を出さない
-- [X] T022 [P] `frontend/playwright.config.ts` と `frontend/e2e/helpers.ts` を作成する。`baseURL` を `http://localhost:3000` とし、Chromium のデスクトップとタブレットの画面幅(768×1024)の2プロジェクトを定義する。補助関数は固有のメールアドレスとグループを API で作り、試験の間で状態を共有しない
+- [X] T022 [P] `frontend/playwright.config.ts` と `frontend/e2e/helpers.ts` を作成する。`baseURL` を `http://localhost:3000` とし、Chromium のデスクトップとスマホの画面幅(Pixel 7、412×915)の2プロジェクトを定義する。補助関数は固有のメールアドレスとグループを API で作り、試験の間で状態を共有しない
 
 **Checkpoint**: 土台が完成し、`docker compose exec backend uv run pytest` が実行できる
 
@@ -116,7 +116,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T041 [P] [US2] `backend/tests/test_concurrency.py` を作成する。別々のスレッドと Session で、同時の入力ミスが正しく数えられることと、同じ名前の同時登録で利用者が1人しか作られず、残りが申請になること、同じ端末から別々の名前を同時に送信しても利用者と申請が合わせて1件しかできないことを確認する(FR-018、FR-020、FR-035)
 - [X] T042 [P] [US2] `backend/tests/test_permissions.py` の表に、`/api/entries/{token}`、`/api/entries/{token}/resident`、`GET /api/device`、touch、switch の行を追加する
 - [X] T043 [P] [US2] `frontend/e2e/resident-start.spec.ts` を作成する。入力、誤りの表示、エラー後もユーザー名が残ること、再訪で入力なしかつ5秒以内に `/home` が表示されること(SC-003)、1分以内に開始できること(SC-002)、切り替えと取り消し、入口以外と存在しない入口で同じ案内が出て入力欄がないことを確認する
-- [X] T044 [P] [US2] `frontend/e2e/resident-a11y.spec.ts` を作成する。`/`、`/e/[token]`、`/home` について、本文の実寸が24px以上、ボタンの高さが64px以上、主な操作が1つ、開始の入力欄が2つのみ、タブレットの画面幅で横にはみ出さないことを確認する(FR-022、FR-023)
+- [X] T044 [P] [US2] `frontend/e2e/resident-a11y.spec.ts` を作成する。`/`、`/e/[token]`、`/home` について、本文の実寸が24px以上、ボタンの高さが64px以上、主な操作が1つ、開始の入力欄が2つのみ、スマホの画面幅で横にはみ出さないことを確認する(FR-022、FR-023)
 
 ### Implementation for User Story 2
 
@@ -234,7 +234,7 @@ description: "管理者認証と所属管理の実装タスク"
 - [X] T095 [P] `backend/tests/test_permissions.py` を見直し、`contracts/api.md` のすべての API が表にあることと、確認対象から除外した API がないことを確認する
 - [X] T096 `backend/` と `frontend/` で `ruff check .`、`npm run lint`、`npx tsc --noEmit` を実行し、指摘をすべて解消する
 - [X] T097 `backend/app/` と `frontend/src/` を見直し、`CLAUDE.md` のコメントの決まり(docstring、TSDoc、`TODO(kikumimi):` の形式)を満たすようにする
-- [X] T098 `specs/001-admin-auth/quickstart.md` の手順をすべて実行する。起動、自動試験、`npx playwright test e2e/demo.spec.ts --repeat-each=5`、手動のシナリオ1〜5を確認し、`APP_BASE_URL` を LAN のアドレスにしてタブレットとスマホから QR で入口を開けることも確認する。SC-001 と SC-002 は自動試験では測れないので、初めて使う人に操作してもらい、時間を測る
+- [X] T098 `specs/001-admin-auth/quickstart.md` の手順をすべて実行する。起動、自動試験、`npx playwright test e2e/demo.spec.ts --repeat-each=5`、手動のシナリオ1〜5を確認し、`APP_BASE_URL` を LAN のアドレスにしてスマホから QR で入口を開けることも確認する。SC-001 と SC-002 は自動試験では測れないので、初めて使う人に操作してもらい、時間を測る
 
 ---
 
@@ -363,7 +363,7 @@ spec では US1 と US2 がともに P1 である。US1 だけでは利用者の
 - [X] T105 メンバーも、グループの管理者の一覧を見られるようにする。オーナー権限の付与と取り消しは、引き続きオーナーに限る。`backend/app/routers/groups.py` の `GET /api/groups/{id}/members` を `CurrentMembership` にし、`backend/tests/test_permissions.py` の行を `members(200)` に変える。`frontend/src/components/GroupNav.tsx` のメンバーのリンクを全員に出し、`frontend/src/app/admin/groups/[id]/members/page.tsx` ではオーナーにだけ `RoleButton` を表示する。自分の権限を取り消した直後の画面も、一覧を残して操作だけを消す形にする。`specs/001-admin-auth/contracts/api.md` と `contracts/screens.md` の権限の欄を更新し、`frontend/e2e/invites.spec.ts` で、メンバーには一覧が見えて付与と取り消しのボタンがないことを確認する per FR-041(contradicts)
 - [X] T106 `frontend/src/lib/messages.ts` の `last_owner` の文言を「グループには1名以上のオーナーが必要です」にし、`frontend/e2e/invites.spec.ts` の、最後のオーナーを拒否する試験の期待値を合わせる per FR-037、US4/AC16(partial)
 - [X] T107 `/admin/login` と `/admin/register` の見出し、フォーム、リンクを左右中央にそろえる。`frontend/src/app/globals.css` にログインと登録の画面のためのクラス(例: `.admin-auth`)を追加して、両方の画面に付ける。他の管理画面の `.admin-form` の配置は変えない per US1(partial)
-- [X] T108 `frontend/src/app/globals.css` の `html` に `scrollbar-gutter: stable` を指定し、スクロールバーの有無でページが横に揺れないようにする。`overflow-x: hidden` と組み合わせても、タブレットの画面幅で横にはみ出さないことを `frontend/e2e/resident-a11y.spec.ts` で確かめる per FR-022(partial)
+- [X] T108 `frontend/src/app/globals.css` の `html` に `scrollbar-gutter: stable` を指定し、スクロールバーの有無でページが横に揺れないようにする。`overflow-x: hidden` と組み合わせても、スマホの画面幅で横にはみ出さないことを `frontend/e2e/resident-a11y.spec.ts` で確かめる per FR-022(partial)
 - [X] T109 `frontend/src/app/globals.css` の `.admin-code` を `font-weight: bold` にし、`letter-spacing` と `font-family` の指定を外す。`.admin-url` は `font-family` の指定を外して、青い文字にする(例: `--link: #1a56c4` を `:root` に追加して使う)。`/admin/groups/[id]/invites` で使っている per US4/AC17(partial)
 - [X] T110 `frontend/src/app/admin/e/[token]/page.tsx` で、`AdminHeader` 以外の要素(見出し、案内、`JoinForm`)を `main` で囲み、左右中央にそろえる。`AdminHeader` は `main` の外に出し、外側の要素(例: `<div className="admin">`)に置く。`JoinForm` の結果の表示も同じ配置にする per US4/AC2(partial)
 - [X] T111 [US1] 管理者の名前を backend に追加する。`backend/app/models.py` の `Admin` に `name`(`VARCHAR(20)`、NOT NULL、UNIQUE なし)を加え、`backend/alembic/versions/0001_initial.py` の `admins` にも同じ列を加える。本機能は main に未マージで、残すべき既存のデータがないので、マイグレーションを分けず、既存の行も埋めない。手元の DB は `docker compose down -v` で作り直す(`test_schema.py` でモデルとマイグレーションの一致を確かめる)。`backend/app/schemas.py` の `RegisterRequest` に `name` を加え、NFC に正規化して前後の空白(全角を含む)を除き、1〜20文字を検証する(利用者の名前と同じ処理を使う)。`backend/app/routers/auth.py` の register で保存し、register、login、me の応答と `GET /api/groups/{id}/members`、`GET /api/groups/{id}/join-requests` の応答に `name` を含める。`backend/tests/test_auth.py` に、名前の正規化と長さ、同じ名前でも別のメールアドレスなら登録できることの試験を追加し、`test_groups.py` と `test_join_requests.py` で応答に `name` があることを確認する per FR-001、FR-043(missing)

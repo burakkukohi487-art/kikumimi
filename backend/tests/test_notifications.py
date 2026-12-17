@@ -1,5 +1,6 @@
-"""管理画面の通知(FR-013、FR-036)。"""
+"""管理画面の通知(FR-013、FR-036、005 FR-015)。"""
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -60,7 +61,13 @@ def fail_admin_entry(scene: Scene, factory: Factory, times: int = 5) -> None:
 
 
 def test_nothing_to_notify(scene: Scene) -> None:
-    expected = {"pending_join_requests": 0, "pending_name_requests": 0, "disabled_entries": []}
+    expected = {
+        "pending_join_requests": 0,
+        "pending_name_requests": 0,
+        "disabled_entries": [],
+        "unconfirmed_health_checks": 0,
+        "unconfirmed_negative_health_checks": 0,
+    }
     assert scene.owner_client.get(scene.path).status_code == 200
     assert scene.owner_view() == expected
     assert scene.member_view() == expected
@@ -194,3 +201,59 @@ class TestNameRequests:
         resident = factory.resident(other, "たろう")
         factory.name_request(other, resident, factory.device(other))
         assert scene.owner_view()["pending_name_requests"] == 0
+
+
+class TestHealthChecks:
+    """未確認の体調の記録の通知(005 FR-015、research R7)。"""
+
+    @staticmethod
+    def counts(view: dict) -> tuple[int, int]:
+        return view["unconfirmed_health_checks"], view["unconfirmed_negative_health_checks"]
+
+    def test_unconfirmed_records_are_counted_for_everyone(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        resident = factory.resident(scene.group, "たろう")
+        factory.health_check(resident)
+        factory.health_check(resident, has_negative=True)
+        factory.health_check(factory.resident(scene.group, "はなこ"), has_negative=True)
+
+        # 参加申請と違い、メンバーにも実数を返す
+        assert self.counts(scene.owner_view()) == (3, 2)
+        assert self.counts(scene.member_view()) == (3, 2)
+
+    def test_confirmed_records_are_not_counted(self, scene: Scene, factory: Factory) -> None:
+        resident = factory.resident(scene.group, "たろう")
+        confirmer = factory.admin()
+        factory.health_check(resident, confirmed_by=confirmer)
+        factory.health_check(resident, has_negative=True, confirmed_by=confirmer)
+        factory.health_check(resident, has_negative=True)
+
+        assert self.counts(scene.owner_view()) == (1, 1)
+
+    def test_records_sent_through_the_api_are_counted(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        device = factory.use_device(
+            scene.new_client(), factory.device(scene.group, factory.resident(scene.group))
+        )
+        set_id = device.get("/api/device/health-questions").json()["question_set_id"]
+        for answers in ([0, 0, 0], [0, 0, 2]):
+            response = device.post(
+                "/api/device/health-checks",
+                json={
+                    "submission_id": str(uuid.uuid4()),
+                    "question_set_id": set_id,
+                    "answers": answers,
+                },
+            )
+            assert response.status_code == 201
+
+        assert self.counts(scene.member_view()) == (2, 1)
+
+    def test_records_of_other_groups_are_not_counted(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        other = factory.group(factory.admin(), name="よそのグループ")
+        factory.health_check(factory.resident(other, "たろう"), has_negative=True)
+        assert self.counts(scene.owner_view()) == (0, 0)
