@@ -20,7 +20,7 @@
 
 **Testing**: backend は pytest + TestClient(実 MySQL)、frontend は Playwright。001 と同じ。範囲は下の「テスト方針」を参照
 
-**Target Platform**: docker compose で動く Linux コンテナと、タブレットやスマホのモダンブラウザ。001 と同じ
+**Target Platform**: docker compose で動く Linux コンテナと、スマホのモダンブラウザ。001 と同じ
 
 **Project Type**: Web アプリケーション(モノレポ)
 
@@ -58,7 +58,7 @@ spec の受け入れシナリオ、エッジケース、SC を自動試験で網
 | `health-admin.spec.ts`(新規) | 通知とリンク、全員の記録の画面の絞り込み(URL に残ること)、確認済みと未確認に戻す、利用者一覧の「きょうの体調」と利用者ごとの記録、409 の表示 | US4、FR-013〜016、FR-028 |
 | `wish-admin.spec.ts`(新規) | 未対応と対応済みの一覧、対応済みにする・戻す、利用者画面への反映 | US3、SC-008 |
 | `health-questions.spec.ts`(新規) | 質問の追加、削除、並べ替え、マイナスの答えの設定、上限と下限の表示、保存後に利用者画面で新しい質問が出ること、`questions_changed` で入力が残ること | US5 |
-| `resident-a11y.spec.ts`(追加) | `/home`、`/health`、`/wish` の文字とボタンの実寸、タブレットの画面幅 | FR-017 |
+| `resident-a11y.spec.ts`(追加) | `/home`、`/health`、`/wish` の文字とボタンの実寸、スマホの画面幅 | FR-017 |
 | `isolation.spec.ts`(追加) | 他のグループの記録、要望、質問の画面が404になること | FR-024、SC-004 |
 | `demo.spec.ts`(追加) | 展示デモの通しに、体調の記録、要望の送信、通知の確認、要望を対応済みにする操作を足す(`--repeat-each=5`) | SC-007 |
 

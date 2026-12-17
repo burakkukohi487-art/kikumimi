@@ -171,48 +171,50 @@ body {
   background: var(--surface);
 }
 
+/* ---------- 005: 体調の記録と要望 ---------- */
+
 .resident h2 {
   font-size: 28px;
   margin: 0;
 }
 
-/* 横に並べる、目立たない操作(「もどる」と「やめる」など) */
-.resident-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-/*
- * /home の入口(005 research R10)。メニューとして並べるので、1画面に1つの主な操作の
- * ボタン(.resident-primary)とは別にし、どれも同じ大きさで選べるようにする
- */
+/* /home の入口(「きょうの体調」「おねがい」)。どれも同じ重みのメニューなので、主な操作
+   (resident-primary)とは別にし、大きさだけそろえる(005 research R10) */
 .resident-menu {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.resident-menu-item {
-  font-size: 30px;
-  font-weight: bold;
-  min-height: 88px;
+.resident-menu-button {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 96px;
   padding: 12px 20px;
   border-radius: 16px;
   background: var(--primary);
   color: var(--primary-fg);
+  font-size: 30px;
+  font-weight: bold;
   text-decoration: none;
 }
 
-.resident-menu-item:focus-visible {
+.resident-menu-button:focus-visible,
+.resident-choice:focus-visible {
   outline: 4px solid var(--fg);
   outline-offset: 3px;
 }
 
-/* 答えや項目を選ぶボタン。選ぶことが主な操作なので、どれも同じ大きさにそろえる */
+.resident-progress {
+  color: var(--muted);
+}
+
+.resident h1:focus {
+  outline: none;
+}
+
+/* 質問の答えと要望の項目。選ぶことがその画面の主な操作なので、どれも大きく同じ形にする */
 .resident-choices {
   list-style: none;
   margin: 0;
@@ -224,19 +226,40 @@ body {
 
 .resident-choice {
   font: inherit;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: bold;
-  min-height: 80px;
+  min-height: 88px;
   width: 100%;
   padding: 12px 20px;
   border: 3px solid var(--primary);
   border-radius: 16px;
   background: var(--surface);
-  color: var(--fg);
+  color: var(--primary);
   cursor: pointer;
 }
 
-/* 確かめる画面で、選んだ項目を大きく見せる */
+/* 「もどる」で戻ったときに、前に選んだ答えが分かるようにする。色だけに頼らず、
+   HealthCheckForm が印(✓)も付ける */
+.resident-choice[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+/* 「もどる」「やめる」。主な操作より小さく、目立たない場所に置く(005 research R10) */
+.resident-subactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.resident-form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* 要望の確かめる画面で、選んだ項目を大きく見せる */
 .resident-chosen {
   border: 3px solid var(--primary);
   border-radius: 16px;
@@ -244,6 +267,7 @@ body {
   background: var(--surface);
 }
 
+/* /home の「おくったおねがい」 */
 .resident-section {
   display: flex;
   flex-direction: column;
@@ -277,6 +301,7 @@ body {
   color: var(--muted);
 }
 
+/* 対応されたことは、利用者が気にしている知らせなので、届いただけの状態より目立たせる */
 .resident-wish-status.done {
   color: var(--fg);
   font-weight: bold;
@@ -531,4 +556,13 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* マイナスの答えを含む記録の通知(005 FR-015)。色だけに頼らず、太字と左の線でも区別する */
+.admin-notice-urgent {
+  color: var(--danger);
+  font-weight: bold;
+  border-left: 4px solid var(--danger);
+  padding-left: 8px;
+  margin-left: -12px;
 }

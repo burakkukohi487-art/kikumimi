@@ -68,7 +68,7 @@ Technical Context に未解決の項目はない。各パッケージの版は 2
 ## R11. QR コード
 
 - **Decision**: `qrcode` パッケージで、管理画面のブラウザ内で生成する。入口の URL は `APP_BASE_URL` を基準に作る。
-- **Rationale**: 外部サービスに送らずに済む(憲法II)。展示会では、タブレットから届く LAN 内のアドレスを `APP_BASE_URL` に設定できる。
+- **Rationale**: 外部サービスに送らずに済む(憲法II)。展示会では、スマホから届く LAN 内のアドレスを `APP_BASE_URL` に設定できる。
 - **注意**: `localhost` のままでは他の端末から QR を読み取っても開けない。
 
 ## R12. Cookie の Secure 属性

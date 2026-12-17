@@ -38,6 +38,9 @@ export type Notifications = {
   disabled_entries: ("resident" | "admin")[];
   /** 005: 未対応の要望の数。オーナーとメンバーで同じ値(FR-015)。 */
   open_wishes: number;
+  /** 005: 未確認の体調の記録の数と、そのうちマイナスの答えを含むものの数(FR-015)。 */
+  unconfirmed_health_checks: number;
+  unconfirmed_negative_health_checks: number;
 };
 
 /** 管理者の名前は重複しうるので、見分けるためにメールアドレスも持つ(FR-043)。 */

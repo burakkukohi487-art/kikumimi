@@ -15,7 +15,16 @@ from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from app.main import app
-from tests.conftest import Factory
+from app.models import CareGroup
+from app.services.health_questions import current_set
+from tests.conftest import Factory, TestSession
+
+
+def current_set_id(group: CareGroup) -> str:
+    """グループの今の質問の版の ID を返す。体調の記録の本文に入れるため。"""
+    with TestSession() as s:
+        return current_set(s, group.id).id
+
 
 ROLES = ("anon", "outsider", "applicant", "member", "owner", "device")
 
@@ -228,9 +237,22 @@ CASES: list[Case] = [
     ),
     Case("POST", "/api/device/withdraw", device_only(200)),
     Case("POST", "/api/device/acknowledge", device_only(200)),
-    # --- 005: 利用者の画面と要望 ---
-    # 記録と要望は、利用者に結びついた端末からだけ受け付ける(005 FR-023)
+    # --- 005 US1: 体調の記録 ---
+    # 利用者として登録した端末からだけ使える。管理者のログインでは使えない(005 FR-023)
     Case("GET", "/api/device/home", device_only(200)),
+    Case("GET", "/api/device/health-questions", device_only(200)),
+    Case(
+        "POST",
+        "/api/device/health-checks",
+        device_only(201),
+        body=lambda values: {
+            "submission_id": "6f1c2a52-8c47-4f43-9b0e-3a1d8f2b7c10",
+            "question_set_id": values["question_set_id"],
+            "answers": [0, 1, 2],
+        },
+    ),
+    # --- 005 US2、US3: 要望 ---
+    # 要望も、記録と同じく利用者に結びついた端末からだけ受け付ける(005 FR-023)
     Case(
         "POST",
         "/api/device/wishes",
@@ -308,6 +330,7 @@ class World:
             "name_request_id": name_request.id,
             "open_wish_id": open_wish.id,
             "done_wish_id": done_wish.id,
+            "question_set_id": current_set_id(self.group),
         }
 
     def path(self, case: Case) -> str:

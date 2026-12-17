@@ -11,8 +11,9 @@ import type { DeviceHome } from "@/lib/types";
 /**
  * 利用者画面。登録済みの端末で、入力なしで表示する(FR-019)。
  *
- * 体調の記録と要望の入口を大きなボタンで並べるメニューにする(005 research R10)。
- * 入口を1つにまとめると、体調を記録し終えないと要望を送れないなど遠回りになるためである。
+ * 005 で体調の記録と要望の入口を置く。入口は同じ重みのメニューとして並べ、そこから先の画面で
+ * 主な操作を1つにする(005 research R10)。入口を1つにまとめると、体調を記録し終えないと
+ * 要望を送れないなど、かえって遠回りになるためである。
  */
 export default async function ResidentHome() {
   const device = await getDeviceState();
@@ -25,9 +26,9 @@ export default async function ResidentHome() {
   try {
     home = await serverGet<DeviceHome>("/api/device/home");
   } catch (error) {
+    // 状態を確かめた直後に、有効期間が過ぎたか登録が解除された。開き直して振り分ける
     if (isStatus(error, 401)) {
-      // 状態を確かめた直後に有効期間が過ぎたか、登録が解除された
-      redirect("/");
+      redirect("/home");
     }
     throw error;
   }
@@ -37,11 +38,17 @@ export default async function ResidentHome() {
       <DeviceTouch />
       <h1>{device.name}さん、こんにちは</h1>
       <nav className="resident-menu" aria-label="メニュー">
-        <Link className="resident-menu-item" href="/wish">
+        <Link className="resident-menu-button" href="/health">
+          きょうの体調
+        </Link>
+        <Link className="resident-menu-button" href="/wish">
           おねがい
         </Link>
       </nav>
-      <p className="resident-notice">{residentFormMessages.call_staff}</p>
+      {home.checked_today && (
+        <p className="resident-notice">{residentFormMessages.checked_today}</p>
+      )}
+      <p>{residentFormMessages.call_staff}</p>
 
       {home.wishes.length > 0 && (
         <section className="resident-section" aria-labelledby="recent-wishes">
@@ -60,7 +67,6 @@ export default async function ResidentHome() {
         </section>
       )}
 
-      <p>この端末は、{device.name}さんが使えるようになっています。</p>
       <SwitchResident name={device.name} />
     </main>
   );

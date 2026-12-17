@@ -4,11 +4,20 @@
 """
 
 import unicodedata
-import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, PlainSerializer
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    StrictInt,
+)
 
 # 項目の言葉は frontend が持つ(lib/messages.ts)。値は DB の ENUM と同じものを使う
 from app.models import WishCategory, WishStatus
@@ -95,19 +104,18 @@ def _short_name(value: str) -> str:
     return value
 
 
-def _optional_text(max_length: int) -> AfterValidator:
-    """利用者が任意で書く文(自由記入、要望の短い文)の検証を作る(005 research R9)。
+def _optional_text(max_length: int) -> Callable[[str | None], str | None]:
+    """書かなくてもよい文(自由記入、要望の短い文)の検証を作る(005 research R9)。
 
-    名前と同じく NFC にそろえ、前後の空白を除いてから文字(コードポイント)で数える。
-    画面(frontend/src/lib/text.ts の textLength)も同じ数え方で上限を止めるので、
-    絵文字などで画面と数が食い違わない。省略、`null`、空の文字列、空白だけは、どれも
-    「書かなかった」として None にそろえる。
+    名前(`_short_name`)と同じく NFC にそろえ、前後の空白を除いて文字(コードポイント)で
+    数える。画面(frontend/src/lib/text.ts の `textLength`)も同じ数え方で入力を止めるので、
+    そろえないと画面で入力できた文がここで拒まれてしまう。
 
     Args:
-        max_length: 上限の文字数。
+        max_length: 文字数の上限。
 
     Returns:
-        `str | None` の値に付ける検証。
+        省略、`null`、空の文字列、空白だけを None にし、上限を超えれば ValueError を投げる関数。
     """
 
     def validate(value: str | None) -> str | None:
@@ -118,10 +126,10 @@ def _optional_text(max_length: int) -> AfterValidator:
         if not value:
             return None
         if len(value) > max_length:
-            raise ValueError(f"前後の空白を除いて{max_length}文字まで")
+            raise ValueError(f"前後の空白を除いて{max_length}文字以内")
         return value
 
-    return AfterValidator(validate)
+    return validate
 
 
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
@@ -357,11 +365,58 @@ class NotificationsOut(BaseModel):
     disabled_entries: list[Literal["resident", "admin"]]
     # 005: 要望は誰でも対応できるので、オーナーとメンバーに同じ実数を返す(FR-015)
     open_wishes: int
+    # 005: すべての記録を通知する(FR-015)。マイナスの答えを含むものは画面で目立たせる
+    unconfirmed_health_checks: int
+    unconfirmed_negative_health_checks: int
+
+
+# ---------- 005: 利用者の端末からの体調の記録 ----------
+
+HealthNote = Annotated[str | None, AfterValidator(_optional_text(200))]
+
+
+class DeviceQuestionOut(BaseModel):
+    """利用者に見せる質問1つ。
+
+    どの答えがマイナスかは返さない。端末に知らせると、送信内容を書き換えて職員への
+    通知を逃れる手がかりになるためである(005 research R3)。
+    """
+
+    text: str
+    choices: list[str]
+
+
+class DeviceHealthQuestionsOut(BaseModel):
+    """利用者が答える質問の一式。送るときに `question_set_id` を添えてもらう。"""
+
+    question_set_id: str
+    questions: list[DeviceQuestionOut]
+
+
+class HealthCheckCreate(_Input):
+    """体調の記録の入力(005 contracts/api.md)。
+
+    答えは番号だけを受け取り、言葉とマイナスかどうかは backend が版から写す(research R3)。
+    """
+
+    # 画面が入力を始めるときに作る。同じ値の再送を1回分として扱う(research R4)
+    submission_id: UUID
+    question_set_id: str = Field(max_length=36)
+    # "1" や true を番号として受け取らない。送信側の誤りを、別の答えとして保存しないため
+    answers: list[StrictInt]
+    note: HealthNote = None
+
+
+class HealthCheckCreatedOut(BaseModel):
+    """保存した記録。画面は `has_negative` で「職員さんにお知らせしました」を出す(FR-006)。"""
+
+    id: str
+    has_negative: bool
 
 
 # ---------- 005: 要望 ----------
 
-WishNote = Annotated[str | None, _optional_text(100)]
+WishNote = Annotated[str | None, AfterValidator(_optional_text(100))]
 
 
 class PersonRef(BaseModel):
@@ -378,7 +433,7 @@ class WishCreate(_Input):
     同じ値が重ねて届いたら1回分だけ保存する(FR-019、research R4)。
     """
 
-    submission_id: uuid.UUID
+    submission_id: UUID
     category: WishCategory
     note: WishNote = None
 
@@ -403,9 +458,9 @@ class DeviceWishOut(BaseModel):
 
 
 class DeviceHomeOut(BaseModel):
-    """利用者の画面(/home)の表示に使う値。"""
+    """利用者の `/home` に出す状態(005 FR-005、FR-027)。"""
 
-    # 今日の体調の記録が済んでいるか(FR-005)
+    # 今日(日本時間)の体調の記録が済んでいるか
     checked_today: bool
     # 24時間以内に送った要望。新しい順
     wishes: list[DeviceWishOut]
