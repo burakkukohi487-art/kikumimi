@@ -137,7 +137,7 @@ description: "AIチャット(テキスト)の実装タスク"
 - [X] T039 [US3] `backend/app/chat/generation.py` の生成スレッドで、推論の前に T038 の枠を取り、`waiting` と `busy`(`partial: false`、何も保存しない)をキューに流す。推論の後(失敗しても)必ず枠を返す
 - [X] T040 [US3] `frontend/src/components/ChatView.tsx` に、`waiting` で「混みあっています。少しお待ちくださいね」を出し `delta` が届いたら消す表示と、409 `reply_in_progress` で「お返事を考えています。少しお待ちくださいね」を出して会話を取り直す処理を足す(contracts/screens.md の「状態ごとの表示」)
 - [X] T041 [US3] `backend/evals/load_test.py` を作成する。`python -m evals.load_test --users 3 --rounds 20 --base http://frontend:3000` で、利用者の登録から会話の開始までを API で準備し、各ラウンドで全員が同時に送り、送ってから最初の `delta` までと `done` までの時間を、画面と同じ経路(frontend の `/api`)で測る。表示の開始の平均と最長、表示し終わるまでの95パーセンタイル、`waiting` を受け取った人数を出力する(C12)
-- [ ] T042 [US3] 推論用の PC で T041 を `--users 3 --rounds 20` と `--users 4 --rounds 5` で実行し、3人で表示の開始が平均3秒以内・最長8秒以内(SC-001)、95% が15秒以内に表示し終わる(SC-002)こと、4人では4人目に `waiting` が届きその後に返事が届くことを確かめる。結果を `docs/eval/002-ai-chat.md` に足す
+- [X] T042 [US3] 推論用の PC で T041 を `--users 3 --rounds 20` と `--users 4 --rounds 5` で実行し、3人で表示の開始が平均3秒以内・最長8秒以内(SC-001)、95% が15秒以内に表示し終わる(SC-002)こと、4人では4人目に `waiting` が届きその後に返事が届くことを確かめる。結果を `docs/eval/002-ai-chat.md` に足す
 
 **Checkpoint**: US1〜US3 が動き、展示の混雑でも会話が止まらない
 
