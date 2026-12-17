@@ -6,6 +6,7 @@
 
 使い方(推論用の PC につながる backend のコンテナで):
     uv run python -m evals.run_eval --out evals/results
+    uv run python -m evals.run_eval --out evals/results --model okamototk/llama-swallow:8b
 """
 
 import argparse
@@ -124,10 +125,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=Path("evals/results"))
     parser.add_argument("--kinds", nargs="+", choices=KINDS, default=list(KINDS))
+    # モデルを選ぶときに、同じデータとプロンプトで比べるため。省略すると設定のモデル
+    parser.add_argument("--model", default=None)
     args = parser.parse_args()
 
     settings = get_settings()
-    model = OllamaChatModel(settings.ollama_base_url, settings.ollama_model)
+    model_name = args.model or settings.ollama_model
+    model = OllamaChatModel(settings.ollama_base_url, model_name)
     rows: list[Row] = []
     for kind in args.kinds:
         for item in load(kind):
@@ -138,7 +142,9 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    path = args.out / f"eval-{stamp}.csv"
+    # モデル名の「/」と「:」はファイル名に使えないので置き換える
+    safe_model = re.sub(r"[^\w.-]+", "_", model_name)
+    path = args.out / f"eval-{safe_model}-{stamp}.csv"
     # Excel で開いても文字化けしないよう、BOM 付きの UTF-8 で書く
     with path.open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(asdict(rows[0]).keys()) if rows else [])
@@ -148,7 +154,7 @@ def main() -> int:
     totals: dict[str, list[Row]] = defaultdict(list)
     for row in rows:
         totals[row.kind].append(row)
-    print(f"\nモデル: {settings.ollama_model}  出力: {path}")
+    print(f"\nモデル: {model_name}  出力: {path}")
     for kind, kind_rows in totals.items():
         ok = sum(row.within_length for row in kind_rows)
         failed = sum(bool(row.error) for row in kind_rows)
