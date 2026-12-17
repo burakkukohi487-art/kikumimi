@@ -1,27 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CountedTextarea } from "@/components/CountedTextarea";
 import { api, ApiError } from "@/lib/api";
+import { useHydrated } from "@/lib/hydration";
 import { residentFormMessages, wishCategoryLabels } from "@/lib/messages";
 import type { WishCategory } from "@/lib/types";
+import { newUuid } from "@/lib/uuid";
 
 // 短い文の上限(FR-026)。backend の WishCreate と同じ値
 const NOTE_MAX = 100;
 
-// お礼を読み終えるくらいの間を置いて /home に戻す。急がせないよう短すぎない長さにする
-const RETURN_HOME_MS = 4_000;
+/** お礼を出してから `/home` に戻るまでの時間。体調の記録(HealthCheckForm)と同じにする。 */
+const RETURN_HOME_MS = 6_000;
+
+/**
+ * 画面を切り替えた直後に、項目と「もどる」の押下を受け付けない時間。
+ *
+ * 体調の記録(HealthCheckForm の STEP_GUARD_MS)と同じ理由である。素早く2回押すと、2回目が
+ * 次の画面の同じ位置のボタンを押したことになる。たとえば確かめる画面の「もどる」を2回押すと、
+ * 項目の画面の同じ位置にある項目を、選ぶつもりもなく選んでしまう。
+ */
+const STEP_GUARD_MS = 400;
 
 // 画面に並べる順。よく使うものを上に置き、「そのほか」を最後にする
 const CATEGORIES: WishCategory[] = ["talk", "drink", "room_temp", "health", "other"];
-
-/** /home に移る。/home の「おくったおねがい」を、今送ったものを含めて取得し直す。 */
-function goHomeWith(router: ReturnType<typeof useRouter>) {
-  router.replace("/home");
-  router.refresh();
-}
 
 /**
  * 利用者が職員に要望を伝える画面(contracts/screens.md の「要望の流れ」)。
@@ -36,27 +41,52 @@ function goHomeWith(router: ReturnType<typeof useRouter>) {
  */
 export function WishForm() {
   const router = useRouter();
-  const [submissionId] = useState(() => crypto.randomUUID());
+  const [submissionId] = useState(newUuid);
   const [category, setCategory] = useState<WishCategory | null>(null);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // 準備(ハイドレーション)の前に押した項目は、何も起きずに失われる。押しても進まないと
+  // 利用者が戸惑うので、準備ができるまでボタンを押せないようにする(001 の useHydrated)
+  const hydrated = useHydrated();
+  // 画面を切り替えた直後の短い間、項目と「もどる」を押せなくする(STEP_GUARD_MS)
+  const [stepLocked, setStepLocked] = useState(false);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => () => clearTimeout(unlockTimer.current), []);
+
+  // 画面が切り替わったら見出しに移り、読み上げでも今の画面が分かるようにする
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [category, sent]);
+
+  const goHome = useCallback(() => {
+    router.replace("/home");
+    // /home の「おくったおねがい」を、今送ったものを含めて取得し直す
+    router.refresh();
+  }, [router]);
 
   useEffect(() => {
     if (!sent) {
       return;
     }
-    const timer = setTimeout(() => goHomeWith(router), RETURN_HOME_MS);
+    const timer = setTimeout(goHome, RETURN_HOME_MS);
     return () => clearTimeout(timer);
-  }, [sent, router]);
+  }, [sent, goHome]);
 
-  function goHome() {
-    goHomeWith(router);
+  /** 項目を選び直す画面と確かめる画面を切り替え、直後の短い間は押せなくする。 */
+  function moveTo(next: WishCategory | null) {
+    setCategory(next);
+    setStepLocked(true);
+    clearTimeout(unlockTimer.current);
+    unlockTimer.current = setTimeout(() => setStepLocked(false), STEP_GUARD_MS);
   }
 
-  async function send() {
-    if (category === null) {
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (category === null || submitting) {
       return;
     }
     setSubmitting(true);
@@ -67,8 +97,8 @@ export function WishForm() {
         body: { submission_id: submissionId, category, note },
       });
       setSent(true);
-    } catch (e) {
-      if (e instanceof ApiError && e.code === "device_not_found") {
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "device_not_found") {
         // 端末の有効期間が過ぎたか、登録が解除された。/home が端末の状態で振り分ける
         goHome();
         return;
@@ -82,7 +112,9 @@ export function WishForm() {
   if (sent) {
     return (
       <>
-        <h1>{residentFormMessages.wish_sent}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>
+          {residentFormMessages.wish_sent}
+        </h1>
         <button className="resident-primary" type="button" onClick={goHome}>
           もどる
         </button>
@@ -90,32 +122,49 @@ export function WishForm() {
     );
   }
 
+  const quit = (
+    <button
+      className="resident-secondary"
+      type="button"
+      onClick={() => router.push("/home")}
+      // 送信中にやめると、やめたつもりでも要望が届くので押せないようにする
+      disabled={!hydrated || submitting}
+    >
+      やめる
+    </button>
+  );
+
   if (category === null) {
     return (
       <>
-        <h1>おねがいを、えらんでください</h1>
+        <h1 ref={headingRef} tabIndex={-1}>
+          おねがいを、えらんでください
+        </h1>
         <ul className="resident-choices">
           {CATEGORIES.map((value) => (
             <li key={value}>
-              <button className="resident-choice" type="button" onClick={() => setCategory(value)}>
+              <button
+                className="resident-choice"
+                type="button"
+                onClick={() => moveTo(value)}
+                disabled={!hydrated || stepLocked}
+              >
                 {wishCategoryLabels[value]}
               </button>
             </li>
           ))}
         </ul>
-        <p>
-          <button className="resident-secondary" type="button" onClick={goHome}>
-            やめる
-          </button>
-        </p>
+        <div className="resident-subactions">{quit}</div>
       </>
     );
   }
 
   return (
-    <>
+    <form className="resident-form" onSubmit={onSubmit}>
       <p>このおねがいを、職員さんにおくります</p>
-      <h1 className="resident-chosen">{wishCategoryLabels[category]}</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="resident-chosen">
+        {wishCategoryLabels[category]}
+      </h1>
       <CountedTextarea
         label="ひとこと"
         hint="書かなくても、おくれます。"
@@ -128,22 +177,20 @@ export function WishForm() {
           {residentFormMessages.send_failed}
         </p>
       )}
-      <button className="resident-primary" type="button" onClick={send} disabled={submitting}>
+      <button className="resident-primary" type="submit" disabled={submitting || !hydrated}>
         これでおくる
       </button>
-      <div className="resident-row">
+      <div className="resident-subactions">
         <button
           className="resident-secondary"
           type="button"
-          onClick={() => setCategory(null)}
-          disabled={submitting}
+          onClick={() => moveTo(null)}
+          disabled={submitting || stepLocked}
         >
           もどる
         </button>
-        <button className="resident-secondary" type="button" onClick={goHome} disabled={submitting}>
-          やめる
-        </button>
+        {quit}
       </div>
-    </>
+    </form>
   );
 }
