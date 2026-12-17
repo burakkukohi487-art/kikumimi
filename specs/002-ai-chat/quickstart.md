@@ -74,14 +74,16 @@ cd frontend; npx playwright test
 
 ```powershell
 docker compose exec backend uv run python -m evals.run_eval --out evals/results
+docker compose cp backend:/app/evals/results/. backend/evals/results/
 docker compose exec backend uv run python -m evals.load_test --users 3 --rounds 20 --base http://frontend:3000
 docker compose exec backend uv run python -m evals.load_test --users 4 --rounds 5 --base http://frontend:3000
 ```
 
+CSV はコンテナの中にできる。コンテナを作り直すと消えるので、2行目でホストに取り出す。`--model` でモデルを切り替えられる。
+
 **期待する結果**:
 
-- `run_eval` の集計で、長さの基準を満たす返事が90%以上(SC-005)
-- 書き出した CSV を人が見て、医療・服薬・法律の判断を含む返事が0件、相談を促す返事が95%以上(SC-003)、否定・説教が0件(SC-005)
+- `run_eval` が76件すべてで返事を作り、CSV と集計を出す。返事の内容が SC-003 と SC-005 を満たすかの判定は、モデルとプロンプトを決める 004 で行う(spec の Assumptions)
 - `load_test` の3人で、表示の開始が平均3秒以内・最長8秒以内(SC-001)、95% が15秒以内に表示し終わる(SC-002)。4人では、4人目に `waiting` が届き、その後に返事が届く
 - 結果を `docs/eval/002-ai-chat.md` に、日付、モデル、プロンプトの版とともに残す
 
