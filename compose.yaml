@@ -62,5 +62,37 @@ services:
       - "3000:3000"
     restart: unless-stopped
 
+  # 画面の試験(Playwright)専用の backend と frontend。`--profile e2e` を付けたときだけ起動する。
+  # DB のコンテナは共有し、データベースだけ kikumimi_e2e に分ける。MySQL をもう1つ立てるより軽く、
+  # 試験のデータを消したいときも DB を作り直すだけで済む。
+  # 設定は .env の値に左右されないよう固定する(展示用に APP_BASE_URL や端末の期限を変えても、試験の結果が変わらない)。
+  backend-e2e:
+    build: ./backend
+    profiles: ["e2e"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${E2E_DATABASE_URL:-mysql+pymysql://kikumimi:kikumimi@db:3306/kikumimi_e2e?charset=utf8mb4}
+      APP_BASE_URL: http://localhost:3100
+      COOKIE_SECURE: "false"
+      DEVICE_TTL_MINUTES: ""
+    restart: unless-stopped
+
+  frontend-e2e:
+    build:
+      context: ./frontend
+      # API の宛先はビルド時に埋め込まれるので、開発用とは別のイメージになる
+      args:
+        BACKEND_URL: http://backend-e2e:8000
+    profiles: ["e2e"]
+    depends_on:
+      - backend-e2e
+    environment:
+      BACKEND_URL: http://backend-e2e:8000
+    ports:
+      - "3100:3000"
+    restart: unless-stopped
+
 volumes:
   db-data:

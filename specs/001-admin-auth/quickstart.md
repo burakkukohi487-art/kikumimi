@@ -5,7 +5,7 @@
 ## 前提
 
 - Docker(Compose v2 以降)
-- ポート 3000 が空いていること
+- ポート 3000 が空いていること(画面の試験を動かす場合は 3100 も)
 - 画面の試験を動かす場合: ホストに Node.js 22 を入れ、`frontend/` で `npm ci` と `npx playwright install chromium` を実行しておくこと
 - スマホやタブレットの実機で試す場合と展示: Windows のノートPC(モバイルホットスポットが使えること)。Wi-Fi の QR を `frontend/` の `qrcode` パッケージで作るので、ホストに Node.js 22 を入れ、`frontend/` で `npm ci` を実行しておくこと
 
@@ -72,11 +72,31 @@ docker compose exec frontend npx tsc --noEmit
 
 画面の試験を実行し、展示デモの流れ(SC-008)を5回連続で試します。試験の一覧は [plan.md](./plan.md) の「テスト方針」を参照してください。
 
+画面の試験は、試験専用のアプリ(`http://localhost:3100`、DB は `kikumimi_e2e`)に対して動かします。試験は管理者やグループを大量に作るので、手で試すときのアプリ(`:3000`、DB は `kikumimi`)を試験のデータで埋めないためです。
+
 ```powershell
+docker compose --profile e2e up --build -d
 Set-Location frontend
 npx playwright test
 npx playwright test e2e/demo.spec.ts --repeat-each=5
 ```
+
+- 止めるときは `docker compose --profile e2e down`。`--profile e2e` を付けないと試験用のコンテナが残る。
+- frontend のコードを変えたら、試験用の frontend も作り直す(`--build`)。画面はイメージに焼き込まれている。
+- ボリュームを作ったのがこの手順より前の場合は `kikumimi_e2e` がまだないので、一度だけ作ってから試験用の backend を起動し直す(マイグレーションは backend の起動時に適用される)。SQL はコンテナの中のファイルを読ませる。PowerShell 5.1 でホストからパイプで渡すと、日本語のコメントの文字コードが変わって SQL が壊れる。
+
+  ```powershell
+  docker compose exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /docker-entrypoint-initdb.d/02-create-e2e-db.sql'
+  docker compose --profile e2e restart backend-e2e
+  ```
+
+- 試験のデータを消したいときは、DB を消して上と同じ手順で作り直す。SQL を `-e "..."` で渡さないのは、PowerShell 5.1 が引数の中の `"` を落として SQL が分かれてしまうため。
+
+  ```powershell
+  docker compose exec db sh -c 'echo DROP DATABASE IF EXISTS kikumimi_e2e | mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+  docker compose exec db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /docker-entrypoint-initdb.d/02-create-e2e-db.sql'
+  docker compose --profile e2e restart backend-e2e
+  ```
 
 ## 手動の確認シナリオ
 
