@@ -127,8 +127,10 @@ export function WishForm() {
       className="resident-secondary"
       type="button"
       onClick={() => router.push("/home")}
-      // 送信中にやめると、やめたつもりでも要望が届くので押せないようにする
-      disabled={!hydrated || submitting}
+      // 送信中にやめると、やめたつもりでも要望が届くので押せないようにする。
+      // 画面を切り替えた直後も止める。項目の画面には「もどる」がないので、「やめる」が
+      // 確かめる画面の「もどる」と同じ位置に来て、2回押しの2回目が当たるためである
+      disabled={!hydrated || submitting || stepLocked}
     >
       やめる
     </button>
@@ -177,7 +179,12 @@ export function WishForm() {
           {residentFormMessages.send_failed}
         </p>
       )}
-      <button className="resident-primary" type="submit" disabled={submitting || !hydrated}>
+      {/* 項目の2回押しの2回目が、画面の大きさによってはこのボタンに当たるので、切り替えの直後は止める */}
+      <button
+        className="resident-primary"
+        type="submit"
+        disabled={submitting || !hydrated || stepLocked}
+      >
         これでおくる
       </button>
       <div className="resident-subactions">

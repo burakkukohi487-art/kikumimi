@@ -152,6 +152,27 @@ test("確かめる画面の「もどる」で、項目を選び直せる", async
   await scene.firstDevice.close();
 });
 
+test("項目や「もどる」を素早く2回押しても、選んでいない項目を送らない", async ({ browser }) => {
+  // 反応がないと思って2回押すことがある。2回目が次の画面の同じ位置のボタン(「これでおくる」や
+  // 項目)に当たっても、送ったり選び直したりしたことにしない
+  const scene = await setupGroupWithResident(browser);
+  const page = await scene.firstDevice.newPage();
+
+  for (const label of CATEGORIES) {
+    await page.goto("/wish");
+    await page.getByRole("button", { name: label, exact: true }).dblclick();
+    await expect(page.getByRole("heading", { name: label })).toBeVisible();
+    await expect(page.getByText("職員さんに伝えました")).toHaveCount(0);
+  }
+
+  await page.getByRole("button", { name: "もどる" }).dblclick();
+  await expect(page.getByRole("heading", { name: "おねがいを、えらんでください" })).toBeVisible();
+
+  expect(await openWishes(scene.admin, scene.group.id)).toEqual([]);
+  await scene.admin.close();
+  await scene.firstDevice.close();
+});
+
 test("送信に失敗しても文が残り、送り直すと1件だけ届く", async ({ browser }) => {
   const scene = await setupGroupWithResident(browser);
   const page = await openHome(scene);
