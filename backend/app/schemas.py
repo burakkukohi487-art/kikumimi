@@ -322,3 +322,108 @@ class NotificationsOut(BaseModel):
     pending_join_requests: int
     pending_name_requests: int
     disabled_entries: list[Literal["resident", "admin"]]
+
+
+# ---------- AI との会話(specs/002-ai-chat/contracts/api.md) ----------
+
+
+def _message_content(value: str) -> str:
+    """利用者のメッセージを正規化し、長さを確かめる(FR-004)。
+
+    名前と同じく、合成済みの形(NFC)にそろえて文字(コードポイント)で数える。画面の
+    文字数の数え方と一致させ、画面で送れた文が backend で拒まれないようにするためである。
+
+    Args:
+        value: 入力されたメッセージ。
+
+    Returns:
+        NFC にそろえ、前後の空白を除いたメッセージ。
+
+    Raises:
+        ValueError: 空白を除いて1〜200文字でない場合。
+    """
+    # str.strip は全角の空白も取り除く
+    value = unicodedata.normalize("NFC", value).strip()
+    if not 1 <= len(value) <= 200:
+        raise ValueError("メッセージは前後の空白を除いて1〜200文字")
+    return value
+
+
+class MessageCreate(_Input):
+    """利用者のメッセージの送信。"""
+
+    content: Annotated[str, AfterValidator(_message_content)]
+
+
+class ChatMessageOut(BaseModel):
+    """会話の中の1回の発言。"""
+
+    role: Literal["resident", "ai"]
+    kind: Literal["message", "greeting", "farewell"]
+    content: str
+    interrupted: bool
+    created_at: UtcDatetime
+
+
+class ConversationOut(BaseModel):
+    """利用者に見せる、終わっていない会話。"""
+
+    id: str
+    started_at: UtcDatetime
+    # 返事を作っている途中か。再読み込みした画面が、返事の保存を待って取り直すために使う(C4)
+    generating: bool
+    messages: list[ChatMessageOut]
+
+
+class ConversationEnvelope(BaseModel):
+    """終わっていない会話。なければ null。"""
+
+    conversation: ConversationOut | None
+
+
+class FarewellOut(BaseModel):
+    """「おわる」の応答。"""
+
+    farewell: ChatMessageOut
+
+
+# ---------- 管理者の会話の閲覧 ----------
+
+ConversationEndReason = Literal["resident", "idle"]
+
+
+class ConversationResidentOut(BaseModel):
+    """閲覧する会話の利用者。画面の見出しに名前を出すため。"""
+
+    id: str
+    name: str
+
+
+class ConversationSummaryOut(BaseModel):
+    """会話の一覧の1行。ended_at が null なら会話中。"""
+
+    id: str
+    started_at: UtcDatetime
+    ended_at: UtcDatetime | None
+    end_reason: ConversationEndReason | None
+    # 利用者の発言の数。会話の長さの目安として一覧に出す
+    turns: int
+
+
+class ConversationListOut(BaseModel):
+    """利用者の会話の一覧(新しい順)。"""
+
+    resident: ConversationResidentOut
+    conversations: list[ConversationSummaryOut]
+
+
+class ConversationDetailOut(BaseModel):
+    """管理者に見せる会話の全文。"""
+
+    id: str
+    resident: ConversationResidentOut
+    started_at: UtcDatetime
+    ended_at: UtcDatetime | None
+    end_reason: ConversationEndReason | None
+    generating: bool
+    messages: list[ChatMessageOut]

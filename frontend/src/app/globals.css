@@ -158,6 +158,101 @@ body {
   background: var(--surface);
 }
 
+/* 主な操作をリンクで置くとき(利用者画面の「おはなしする」)。ボタンと同じ見た目にする */
+.resident-primary-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* ---------- AI との会話(002) ---------- */
+
+.chat {
+  gap: 20px;
+  padding-top: 24px;
+}
+
+/* 常に出す短い案内(FR-008、FR-013)。会話の邪魔にならないよう控えめにする */
+.chat-info {
+  font-size: 24px;
+  color: var(--muted);
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat-info p {
+  margin: 0;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.chat .chat-bubble {
+  max-width: 85%;
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 20px;
+  /* 利用者が入れた改行をそのまま見せる */
+  white-space: pre-wrap;
+}
+
+/* AI は左、利用者は右に寄せ、だれの発言かを位置と色で見分けられるようにする */
+.chat-bubble.ai {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 2px solid var(--border);
+}
+
+.chat-bubble.resident {
+  align-self: flex-end;
+  background: #dcefe5;
+  border: 2px solid #b7d9c7;
+}
+
+.chat-bubble-note {
+  display: block;
+  font-size: 24px;
+  color: var(--muted);
+}
+
+.chat-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 高さは ChatInput が書いた分に合わせる。長くなりすぎたら、画面の半分で止めて中をスクロールする */
+.chat-textarea {
+  resize: none;
+  overflow-y: auto;
+  max-height: 50vh;
+  line-height: 1.5;
+}
+
+.chat-remaining {
+  font-size: 24px;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* 画面には出さず、読み上げソフトにだけ伝える */
+.chat-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* ---------- 管理画面 ---------- */
 
 .admin {
@@ -291,6 +386,32 @@ body {
 .admin-table {
   border-collapse: collapse;
   width: 100%;
+}
+
+.admin-conversation {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-message {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+/* 送り手を色でも見分けられるよう、利用者の発言は利用者画面と同じ緑にする */
+.admin-message.resident {
+  background: #dcefe5;
+}
+
+.admin-message p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .admin-table th,

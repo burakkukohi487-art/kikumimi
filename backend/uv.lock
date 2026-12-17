@@ -287,6 +287,7 @@ dependencies = [
     { name = "argon2-cffi" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "pydantic", extra = ["email"] },
     { name = "pydantic-settings" },
     { name = "pymysql" },
@@ -296,7 +297,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -307,6 +307,7 @@ requires-dist = [
     { name = "argon2-cffi", specifier = "~=25.1.0" },
     { name = "cryptography", specifier = ">=44" },
     { name = "fastapi", specifier = "~=0.162.0" },
+    { name = "httpx", specifier = "~=0.28" },
     { name = "pydantic", extras = ["email"], specifier = "~=2.12" },
     { name = "pydantic-settings", specifier = "~=2.11" },
     { name = "pymysql", specifier = "~=1.2.0" },
@@ -316,7 +317,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx", specifier = "~=0.28" },
     { name = "pytest", specifier = "~=9.0" },
     { name = "ruff", specifier = "~=0.14" },
 ]

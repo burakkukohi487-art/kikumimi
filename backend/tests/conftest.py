@@ -6,7 +6,9 @@
 - 現在時刻は `frozen_clock` で差し替え、期限を実時間を待たずに確かめる。
 """
 
+import json
 import os
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -15,11 +17,14 @@ import pytest
 from alembic.config import Config
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from httpx import Response
 from sqlalchemy import make_url, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
 from app import clock, security
+from app.chat import generation
+from app.chat.llm import ChatTurn, FakeChatModel
 from app.config import get_settings
 from app.db import get_db, make_engine
 from app.deps import ADMIN_COOKIE, DEVICE_COOKIE
@@ -28,6 +33,7 @@ from app.models import (
     Admin,
     AdminSession,
     CareGroup,
+    Conversation,
     Device,
     GroupEntry,
     JoinRequest,
@@ -41,6 +47,8 @@ PASSWORD = "password123"
 
 # 外部キーの依存の逆順。子のテーブルから消す
 TABLES = (
+    "conversation_messages",
+    "conversations",
     "name_requests",
     "devices",
     "residents",
@@ -95,6 +103,8 @@ def _migrated() -> None:
     cfg.attributes["database_url"] = TEST_DATABASE_URL
     command.upgrade(cfg, "head")
     app.dependency_overrides[get_db] = _override_get_db
+    # 返事の生成スレッドは get_db を通さずに自分で Session を開くので、別に差し替える(C4)
+    generation.session_factory = TestSession
 
 
 @pytest.fixture(autouse=True)
@@ -169,6 +179,10 @@ TEST_SETTINGS = {
     "app_base_url": "http://localhost:3000",
     "cookie_secure": False,
     "device_ttl_minutes": None,
+    "llm_backend": "fake",
+    "llm_max_parallel": 3,
+    "llm_fake_delay_ms": 0,
+    "conversation_idle_minutes": 10,
 }
 
 
@@ -457,6 +471,31 @@ class Factory:
             s.commit()
             return DeviceInfo(device=d, token=token)
 
+    def ended_conversation(self, resident: Resident) -> Conversation:
+        """終わった会話を作る。
+
+        開いた会話を残すと、利用者側の API の結果(会話を始める、送る)が変わるので、
+        閲覧の試験に使う会話は終わった状態で作る。
+
+        Args:
+            resident: 会話した利用者。
+
+        Returns:
+            作った会話。
+        """
+        now = clock.utcnow()
+        with TestSession() as s:
+            c = Conversation(
+                resident_id=resident.id,
+                started_at=now,
+                last_activity_at=now,
+                ended_at=now,
+                end_reason="resident",
+            )
+            s.add(c)
+            s.commit()
+            return c
+
     def login(self, client: TestClient, admin: Admin) -> TestClient:
         """管理者のログイン状態を作り、クライアントに Cookie を付ける。"""
         token = security.new_token()
@@ -484,6 +523,92 @@ class Factory:
         """
         client.cookies.set(DEVICE_COOKIE, info.token)
         return client
+
+
+class RecordingFakeModel(FakeChatModel):
+    """推論に渡された発言を記録する fake。履歴の組み立てを確かめるため。
+
+    Attributes:
+        calls: 呼ばれるたびに、渡された発言の一覧を足す。
+        gate: 設定すると、返事を返す前にこのイベントが立つまで待つ。同時に送る試験で、
+            返事を作っている状態を時間に頼らずに作るため。
+    """
+
+    def __init__(self) -> None:
+        """既定の返事で作る。"""
+        super().__init__()
+        self.calls: list[list[ChatTurn]] = []
+        self.gate: threading.Event | None = None
+        self.started = threading.Semaphore(0)
+
+    def stream(self, messages: list[ChatTurn]) -> Iterator[str]:
+        """記録してから、決まった返事を返す。"""
+        self.calls.append(messages)
+        self.started.release()
+        if self.gate is not None:
+            self.gate.wait(timeout=10)
+        yield from super().stream(messages)
+
+
+@pytest.fixture
+def fake_llm(monkeypatch: pytest.MonkeyPatch) -> RecordingFakeModel:
+    """返事の生成を fake にする。試験から返事や失敗のしかたを書き換えられる(C11)。"""
+    model = RecordingFakeModel()
+    monkeypatch.setattr(generation, "get_chat_model", lambda: model)
+    return model
+
+
+@pytest.fixture(autouse=True)
+def _wait_generations() -> Iterator[None]:
+    """試験の終わりに、残っている生成スレッドを待つ。
+
+    次の試験がテーブルを空にしている最中に、前の試験の生成スレッドが書き込まないようにする。
+    """
+    yield
+    wait_generations()
+
+
+def wait_generations(timeout: float = 10) -> None:
+    """動いている生成スレッドがすべて終わるまで待つ。時間に頼った待ち合わせをしないため。
+
+    Args:
+        timeout: スレッドごとに待つ上限(秒)。
+    """
+    for thread in threading.enumerate():
+        if thread.name.startswith("generation-"):
+            thread.join(timeout)
+
+
+def chat_events(response: Response) -> list[dict]:
+    """NDJSON の応答を、イベントの一覧にする。
+
+    Args:
+        response: 送信の応答。
+
+    Returns:
+        1行ずつ読んだイベント。
+    """
+    return [json.loads(line) for line in response.text.splitlines() if line.strip()]
+
+
+def resident_client(
+    factory: "Factory", new_client: Callable[[], TestClient], name: str = "たろう"
+) -> tuple[TestClient, Resident, CareGroup]:
+    """利用者として登録済みの端末の Cookie を持つクライアントを作る。
+
+    Args:
+        factory: 試験のデータを作る。
+        new_client: クライアントを作る関数。
+        name: 利用者の名前。
+
+    Returns:
+        クライアント、利用者、グループ。
+    """
+    owner = factory.admin()
+    group = factory.group(owner)
+    resident = factory.resident(group, name)
+    client = factory.use_device(new_client(), factory.device(group, resident))
+    return client, resident, group
 
 
 @pytest.fixture

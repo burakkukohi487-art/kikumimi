@@ -7,6 +7,8 @@ from app import clock, errors
 from app.errors import ApiError
 from app.models import (
     Admin,
+    Conversation,
+    ConversationMessage,
     Device,
     GroupEntry,
     JoinRequest,
@@ -301,6 +303,15 @@ def remove_resident(db: Session, group_id: str, resident_id: str) -> None:
         raise ApiError(404, errors.NOT_FOUND)
     db.execute(delete(NameRequest).where(NameRequest.resident_id == resident_id))
     db.execute(update(Device).where(Device.resident_id == resident_id).values(resident_id=None))
+    # 会話の記録も消す(002 の FR-027)。外部キーで参照される側を後に消す。返事を作っている
+    # 途中でも、生成スレッドは保存の前に会話の行を確かめ、なければ何も保存しない
+    conversation_ids = select(Conversation.id).where(Conversation.resident_id == resident_id)
+    db.execute(
+        delete(ConversationMessage).where(
+            ConversationMessage.conversation_id.in_(conversation_ids)
+        )
+    )
+    db.execute(delete(Conversation).where(Conversation.resident_id == resident_id))
     db.execute(delete(Resident).where(Resident.id == resident_id))
     db.commit()
 

@@ -175,8 +175,8 @@ test("利用者画面(/home)と切り替えの確認", async ({ page, context, b
   await expect(page.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
   let measured = await measure(page);
   expectReadable(measured);
-  // 切り替えは目立たせない(FR-021)。主な操作として置かない
-  expect(measured.primaryCount).toBe(0);
+  // 主な操作は会話を始める「おはなしする」だけ(002)。切り替えは目立たせない(FR-021)
+  expect(measured.primaryCount).toBe(1);
   expect(measured.inputCount).toBe(0);
 
   await page.getByRole("button", { name: "利用者を切り替える" }).click();
@@ -185,6 +185,44 @@ test("利用者画面(/home)と切り替えの確認", async ({ page, context, b
   expectReadable(measured);
   // 押し間違えても登録が消えないよう、主な操作は「このまま使う」だけにする
   expect(measured.primaryCount).toBe(1);
+});
+
+test("会話(/chat)", async ({ page, context, browser }) => {
+  const entry = await prepareEntry(browser);
+  const name = `${"W".repeat(12)}${Date.now().toString().slice(-8)}`;
+  expect(await startResident(context, entry.path, name, entry.code)).toBe(201);
+  await page.goto("/chat");
+  await expect(page.getByText(`${name}さん、こんにちは。`)).toBeVisible();
+  // 長い発言と返事があっても、横にはみ出さない
+  await page.getByRole("textbox", { name: "お話しすること" }).fill("あ".repeat(200));
+  await page.getByRole("button", { name: "おくる" }).click();
+  await expect(page.locator(".chat-bubble.ai")).toHaveCount(2);
+  await page.getByRole("textbox", { name: "お話しすること" }).fill("い".repeat(185));
+
+  const measured = await measure(page);
+  expectReadable(measured);
+  // 主な操作は「おくる」だけ。入力欄は1つ
+  expect(measured.primaryCount).toBe(1);
+  expect(measured.inputCount).toBe(1);
+});
+
+test("会話(/chat)をスマホの画面幅で開く", async ({ browser }) => {
+  const entry = await prepareEntry(browser);
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    locale: "ja-JP",
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const name = `${"W".repeat(12)}${Date.now().toString().slice(-8)}`;
+  expect(await startResident(context, entry.path, name, entry.code)).toBe(201);
+  const page = await context.newPage();
+  await page.goto("/chat");
+  await expect(page.getByText(`${name}さん、こんにちは。`)).toBeVisible();
+
+  const measured = await measure(page);
+  expectReadable(measured);
+  await context.close();
 });
 
 test("確認待ち(/pending)", async ({ page, context, browser }) => {

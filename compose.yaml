@@ -40,6 +40,12 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       DEVICE_TTL_MINUTES: ${DEVICE_TTL_MINUTES:-}
+      LLM_BACKEND: ${LLM_BACKEND:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://192.168.50.10:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
+      LLM_MAX_PARALLEL: ${LLM_MAX_PARALLEL:-3}
+      LLM_FAKE_DELAY_MS: ${LLM_FAKE_DELAY_MS:-30}
+      CONVERSATION_IDLE_MINUTES: ${CONVERSATION_IDLE_MINUTES:-10}
     restart: unless-stopped
 
   frontend:
@@ -71,6 +77,11 @@ services:
       APP_BASE_URL: http://localhost:3100
       COOKIE_SECURE: "false"
       DEVICE_TTL_MINUTES: ""
+      # 会話の試験は決まった返事で流す。推論用の PC がなくても動き、結果が毎回同じになるため(002)
+      LLM_BACKEND: fake
+      LLM_MAX_PARALLEL: "3"
+      LLM_FAKE_DELAY_MS: "30"
+      CONVERSATION_IDLE_MINUTES: "10"
     restart: unless-stopped
 
   frontend-e2e:
