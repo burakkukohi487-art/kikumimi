@@ -5,7 +5,8 @@ import { setupGroupWithResident, type Group } from "./helpers";
 /**
  * 会話の画面の試験の補助関数(specs/002-ai-chat)。
  *
- * backend は `LLM_BACKEND=fake` で起動しておく。fake は決まった返事を1文字ずつ返す。
+ * 試験専用の backend(compose の e2e プロファイル)は `LLM_BACKEND=fake` に固定してある。
+ * fake は決まった返事を1文字ずつ返す。
  */
 
 /** fake の返事(backend/app/chat/llm.py の FakeChatModel)。 */

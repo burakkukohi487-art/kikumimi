@@ -77,6 +77,11 @@ services:
       APP_BASE_URL: http://localhost:3100
       COOKIE_SECURE: "false"
       DEVICE_TTL_MINUTES: ""
+      # 会話の試験は決まった返事で流す。推論用の PC がなくても動き、結果が毎回同じになるため(002)
+      LLM_BACKEND: fake
+      LLM_MAX_PARALLEL: "3"
+      LLM_FAKE_DELAY_MS: "30"
+      CONVERSATION_IDLE_MINUTES: "10"
     restart: unless-stopped
 
   frontend-e2e:

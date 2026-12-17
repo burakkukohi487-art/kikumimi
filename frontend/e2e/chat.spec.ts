@@ -15,7 +15,7 @@ import { setupGroupWithResident } from "./helpers";
 /**
  * AI との会話(002 の US1、FR-001〜FR-008、FR-013)。
  *
- * backend は `LLM_BACKEND=fake` で起動しておく。
+ * 試験専用の backend(compose の e2e プロファイル)は fake の推論で動く。
  */
 
 test("利用者画面から会話を始め、あいさつがすぐ出る", async ({ browser }) => {
