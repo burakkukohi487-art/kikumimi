@@ -147,6 +147,20 @@ test("答えや「もどる」を素早く2回押しても、次の質問まで�
   await expect(question("よく眠れましたか")).toBeVisible();
 });
 
+test("2問目の「もどる」を素早く2回押しても、「やめる」にならない", async () => {
+  // 1問目には「もどる」がないので、2問目の「もどる」の位置に「やめる」が来る。
+  // 2回目が「やめる」に当たって、答えを捨てて /home に戻ってはいけない
+  await page.goto("/health");
+  await choice("げんき").click();
+  await expect(question("よく眠れましたか")).toBeVisible();
+  await page.getByRole("button", { name: "もどる" }).dblclick();
+  await expect(question("体の調子")).toBeVisible();
+  // 「やめる」の移動は非同期なので、すぐに URL を見るだけでは見逃す。少し待ってから確かめる
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/health$/);
+  await expect(choice("げんき")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("「やめる」では何も保存しない", async () => {
   await page.goto("/home");
   await page.getByRole("link", { name: "きょうの体調" }).click();
