@@ -357,6 +357,22 @@ body {
   gap: 12px;
 }
 
+/* 折りたためるカードの中身。開いたときに見出しと一覧の間をカードと同じだけ空ける */
+.admin-collapsible[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-collapsible > summary {
+  cursor: pointer;
+}
+
+/* 見出しを開閉の三角の横に並べる。h2 は既定でブロックなので、三角の下に落ちてしまう */
+.admin-collapsible > summary > h2 {
+  display: inline;
+}
+
 .admin-form {
   display: flex;
   flex-direction: column;

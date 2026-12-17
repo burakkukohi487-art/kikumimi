@@ -29,6 +29,8 @@ test("対応済みにすると一覧と通知と利用者の画面に反映さ�
   await adminPage.goto(`/admin/groups/${scene.group.id}/wishes`);
   const open = adminPage.getByRole("region", { name: "未対応のおねがい" });
   const done = adminPage.getByRole("region", { name: "対応済みのおねがい" });
+  // 対応済みはふだん閉じておく。開いてから確かめる
+  await done.getByText("対応済みのおねがい(").click();
   await expect(done.getByText("対応済みのおねがいはありません")).toBeVisible();
 
   await open.getByRole("button", { name: `${scene.name}さんのおねがいを対応済みにする` }).click();
@@ -49,6 +51,7 @@ test("対応済みにすると一覧と通知と利用者の画面に反映さ�
 
   // 押し間違いは未対応に戻せる
   await adminPage.goto(`/admin/groups/${scene.group.id}/wishes`);
+  await done.getByText("対応済みのおねがい(").click();
   await done.getByRole("button", { name: `${scene.name}さんのおねがいを未対応に戻す` }).click();
   await expect(done.getByText("対応済みのおねがいはありません")).toBeVisible();
   await expect(open.getByRole("row").filter({ hasText: scene.name })).toHaveCount(1);
@@ -81,14 +84,49 @@ test("ほかの管理者が先に対応していたら、そのことを伝え�
   await expect(open.getByRole("alert")).toHaveText("ほかの管理者がすでに操作しました");
   // 古い表示のまま押し続けないよう、取り直して対応済みの一覧に移す
   await expect(open.getByRole("row").filter({ hasText: scene.name })).toHaveCount(0);
-  await expect(
-    memberPage
-      .getByRole("region", { name: "対応済みのおねがい" })
-      .getByRole("row")
-      .filter({ hasText: "お水がほしい" }),
-  ).toHaveCount(1);
+  const done = memberPage.getByRole("region", { name: "対応済みのおねがい" });
+  await done.getByText("対応済みのおねがい(").click();
+  await expect(done.getByRole("row").filter({ hasText: "お水がほしい" })).toHaveCount(1);
 
   await member.context.close();
+  await scene.admin.close();
+  await scene.firstDevice.close();
+});
+
+test("一覧は折りたためて、操作して取り直しても開閉の状態は変わらない", async ({ browser }) => {
+  const scene = await setupGroupWithResident(browser);
+  await sendWish(scene.firstDevice, "1つめ");
+  await sendWish(scene.firstDevice, "2つめ");
+
+  const adminPage = await scene.admin.newPage();
+  await adminPage.goto(`/admin/groups/${scene.group.id}/wishes`);
+  const open = adminPage.getByRole("region", { name: "未対応のおねがい" });
+  const done = adminPage.getByRole("region", { name: "対応済みのおねがい" });
+  const openRows = open.getByRole("row").filter({ hasText: scene.name });
+  const doneRows = done.getByRole("row").filter({ hasText: scene.name });
+
+  // 最初は、未対応を開き、たまっていく対応済みを閉じておく。見出しには件数を出す
+  await expect(open.getByText("未対応のおねがい(2件)")).toBeVisible();
+  await expect(done.getByText("対応済みのおねがい(0件)")).toBeVisible();
+  await expect(openRows).toHaveCount(2);
+  await expect(done.getByText("対応済みのおねがいはありません")).toBeHidden();
+
+  // 対応済みを開いたまま操作して画面が取り直されても、開いた状態のまま
+  await done.getByText("対応済みのおねがい(").click();
+  await openRows
+    .first()
+    .getByRole("button", { name: `${scene.name}さんのおねがいを対応済みにする` })
+    .click();
+  await expect(done.getByText("対応済みのおねがい(1件)")).toBeVisible();
+  await expect(doneRows).toHaveCount(1);
+
+  // 未対応を閉じても、閉じたまま
+  await open.getByText("未対応のおねがい(").click();
+  await expect(openRows).toHaveCount(0);
+  await doneRows.getByRole("button", { name: `${scene.name}さんのおねがいを未対応に戻す` }).click();
+  await expect(open.getByText("未対応のおねがい(2件)")).toBeVisible();
+  await expect(openRows).toHaveCount(0);
+
   await scene.admin.close();
   await scene.firstDevice.close();
 });
