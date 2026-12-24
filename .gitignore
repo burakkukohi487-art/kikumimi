@@ -14,6 +14,9 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 
+# 評価の結果(実際の返事を含む)。まとめは docs/eval/ に残す
+backend/evals/results/
+
 # Node.js / Next.js
 node_modules/
 .next/

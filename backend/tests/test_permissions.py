@@ -27,6 +27,7 @@ ERROR_STATUS = {
     "device_in_use": 409,
     "admin_logged_in": 409,
     "last_owner": 409,
+    "no_conversation": 409,
 }
 
 
@@ -79,7 +80,7 @@ def members(ok: int) -> dict[str, int | str]:
     }
 
 
-def device_only(ok: int) -> dict[str, int | str]:
+def device_only(ok: int | str) -> dict[str, int | str]:
     """端末の Cookie があれば使える API。管理者のログインでは使えない。"""
     return {role: ok if role == "device" else "device_not_found" for role in ROLES}
 
@@ -223,6 +224,32 @@ CASES: list[Case] = [
     ),
     Case("POST", "/api/device/withdraw", device_only(200)),
     Case("POST", "/api/device/acknowledge", device_only(200)),
+    # --- 002: AI との会話 ---
+    # 利用者に結びついた端末だけが使える(002 の FR-028)。World の端末はまだ会話を
+    # 始めていないので、送信と「おわる」は no_conversation になる
+    Case("GET", "/api/chat/conversation", device_only(200)),
+    Case("POST", "/api/chat/conversation", device_only(201)),
+    Case(
+        "POST",
+        "/api/chat/conversation/messages",
+        device_only("no_conversation"),
+        body={"content": "こんにちは"},
+    ),
+    Case("POST", "/api/chat/conversation/end", device_only("no_conversation")),
+    # --- 002: 管理者による会話の閲覧 ---
+    # 所属していれば見られる。非所属と申請中には存在を隠す(002 の FR-029、SC-007)
+    Case(
+        "GET",
+        "/api/groups/{group_id}/residents/{resident_id}/conversations",
+        members(200),
+        params={**GROUP, "resident_id": "resident_id"},
+    ),
+    Case(
+        "GET",
+        "/api/groups/{group_id}/residents/{resident_id}/conversations/{conversation_id}",
+        members(200),
+        params={**GROUP, "resident_id": "resident_id", "conversation_id": "conversation_id"},
+    ),
 ]
 
 
@@ -266,6 +293,7 @@ class World:
             "resident_code": factory.entry(self.group, "resident").code or "",
             "member_id": member.id,
             "resident_id": resident.id,
+            "conversation_id": factory.ended_conversation(resident).id,
             "owner_id": owner.id,
             "join_request_id": join.id,
             "name_request_id": name_request.id,
@@ -335,6 +363,35 @@ def test_device_cookie_does_not_open_admin_apis(
             body = case.body(world.values) if callable(case.body) else case.body
             response = device.request(case.method, world.path(case), json=body)
             assert response.status_code == 401, case.id
+
+
+def test_chat_needs_registered_device(
+    factory: Factory, new_client: Callable[[], TestClient], frozen_clock
+) -> None:
+    # 利用者に結びついていない端末や、有効期間の過ぎた端末では会話できない(002 の FR-028)
+    world = World(factory, new_client)
+    group = world.group
+    resident = factory.resident(group, "じろう")
+    unregistered = factory.device(group)
+    pending = factory.device(group)
+    factory.name_request(group, resident, pending)
+    rejected = factory.device(group)
+    factory.name_request(group, resident, rejected, status="rejected")
+    expiring = factory.device(
+        group, factory.resident(group, "さぶろう"), expires_at=frozen_clock.now
+    )
+    frozen_clock.advance(seconds=1)
+
+    for info in (unregistered, pending, rejected, expiring):
+        client = factory.use_device(new_client(), info)
+        for method, path in (
+            ("GET", "/api/chat/conversation"),
+            ("POST", "/api/chat/conversation"),
+            ("POST", "/api/chat/conversation/end"),
+        ):
+            response = client.request(method, path)
+            assert response.status_code == 401, (method, path)
+            assert response.json() == {"error": {"code": "device_not_found"}}
 
 
 def test_admin_login_is_not_a_device(

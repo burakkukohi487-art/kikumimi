@@ -68,7 +68,10 @@ export default async function GroupPage({ params }: PageProps<"/admin/groups/[id
             <tbody>
               {residents.map((resident) => (
                 <tr key={resident.id}>
-                  <td>{resident.name}</td>
+                  <td>
+                    {/* 名前から会話の一覧を開く(002 の US4) */}
+                    <Link href={`${path}/residents/${resident.id}`}>{resident.name}</Link>
+                  </td>
                   <td>{dateFormat.format(new Date(resident.created_at))}</td>
                   <td>
                     {/* 利用者の登録や変更は、メンバーも行える(FR-041) */}

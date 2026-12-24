@@ -64,3 +64,65 @@ export type DeviceState =
   | { state: "pending" }
   | { state: "rejected"; entry_token: string }
   | { state: "unregistered"; entry_token: string };
+
+/** 会話の中の1回の発言(specs/002-ai-chat/contracts/api.md)。 */
+export type ChatMessage = {
+  role: "resident" | "ai";
+  kind: "message" | "greeting" | "farewell";
+  content: string;
+  /** 推論が途中で失敗し、返事が途中までのときに true。 */
+  interrupted: boolean;
+  created_at: string;
+};
+
+/** 利用者の終わっていない会話。 */
+export type Conversation = {
+  id: string;
+  started_at: string;
+  /** 返事を作っている途中か。再読み込みした画面は、この間は取り直して待つ。 */
+  generating: boolean;
+  messages: ChatMessage[];
+};
+
+/** 会話の終わり方。null なら会話中。 */
+export type ConversationEndReason = "resident" | "idle" | null;
+
+/** 管理画面の会話の一覧の1行。 */
+export type ConversationSummary = {
+  id: string;
+  started_at: string;
+  ended_at: string | null;
+  end_reason: ConversationEndReason;
+  /** 利用者の発言の数。 */
+  turns: number;
+};
+
+/** 利用者の会話の一覧(新しい順)。 */
+export type ConversationList = {
+  resident: { id: string; name: string };
+  conversations: ConversationSummary[];
+};
+
+/** 管理画面で見る会話の全文。 */
+export type ConversationDetail = {
+  id: string;
+  resident: { id: string; name: string };
+  started_at: string;
+  ended_at: string | null;
+  end_reason: ConversationEndReason;
+  generating: boolean;
+  messages: ChatMessage[];
+};
+
+/** 送信の応答のストリーム(NDJSON)の1行。 */
+export type ChatEvent =
+  | { type: "accepted" }
+  | { type: "waiting" }
+  | { type: "delta"; text: string }
+  | { type: "done" }
+  | {
+      type: "error";
+      code: "busy" | "llm_unavailable" | "conversation_gone";
+      /** true なら、ここまでの返事は保存された。 */
+      partial: boolean;
+    };

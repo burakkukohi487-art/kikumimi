@@ -1,8 +1,9 @@
 """環境変数から読み込むアプリの設定。"""
 
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,14 @@ class Settings(BaseSettings):
         cookie_secure: Cookie に Secure 属性を付けるか。HTTP の開発環境と展示会の LAN では
             false にする。true にすると HTTP では Cookie が保存されない(R12)。
         device_ttl_minutes: 端末の有効期間(分)。None なら期限なし(R5)。
+        llm_backend: 返事を作る推論の実装。`ollama` は推論用の PC、`fake` は決まった返事を
+            返す。推論用の PC がなくても画面の流れを確かめられるようにするため(002 の C11)。
+        ollama_base_url: 推論用の PC の Ollama の URL。
+        ollama_model: Ollama のモデル名。
+        llm_max_parallel: 同時に返事を作る数(推論の枠、C5)。推論用の PC の
+            `OLLAMA_NUM_PARALLEL` と同じ値にする。超えた要求は待つよう案内する。
+        llm_fake_delay_ms: `fake` が1文字ごとに待つ時間(ミリ秒)。少しずつの表示を見るため。
+        conversation_idle_minutes: 無操作で会話を終えるまでの分数(FR-006)。試験でだけ縮める。
     """
 
     model_config = SettingsConfigDict(extra="ignore")
@@ -25,6 +34,12 @@ class Settings(BaseSettings):
     app_base_url: str = "http://localhost:3000"
     cookie_secure: bool = False
     device_ttl_minutes: int | None = None
+    llm_backend: Literal["ollama", "fake"] = "ollama"
+    ollama_base_url: str = "http://192.168.50.10:11434"
+    ollama_model: str = "qwen3:8b"
+    llm_max_parallel: int = Field(default=3, gt=0)
+    llm_fake_delay_ms: int = Field(default=30, ge=0)
+    conversation_idle_minutes: int = Field(default=10, gt=0)
 
     @field_validator("device_ttl_minutes", mode="before")
     @classmethod
@@ -61,7 +76,7 @@ class Settings(BaseSettings):
             raise ValueError("DEVICE_TTL_MINUTES は空か正の整数にしてください")
         return value
 
-    @field_validator("app_base_url")
+    @field_validator("app_base_url", "ollama_base_url")
     @classmethod
     def _strip_trailing_slash(cls, value: str) -> str:
         """`APP_BASE_URL` の末尾の `/` を取り除く。

@@ -19,6 +19,26 @@ export const residentMessages = {
   unknown_error: "うまくいきませんでした。もう一度押してみましょう",
 } as const;
 
+/**
+ * AI との会話の画面の文言(specs/002-ai-chat/contracts/screens.md)。
+ *
+ * 返事ができないときも利用者を責めず、次にすることだけを伝える。
+ */
+export const chatMessages = {
+  // FR-013。AI の返事に判断が含まれてしまった場合に備え、常に表示する
+  reference: "AI のお話は参考です。体のことは職員さんに",
+  // FR-008。会話を職員(グループの管理者)も見られることを知らせる
+  visible_to_staff: "お話は職員さんも見られます",
+  thinking_label: "お返事を考えています",
+  waiting: "混みあっています。少しお待ちくださいね",
+  unavailable: "いまお返事ができません。少し時間をおいて、もう一度話しかけてくださいね",
+  interrupted: "お返事のとちゅうで止まってしまいました。もう一度話しかけてくださいね",
+  reply_in_progress: "お返事を考えています。少しお待ちくださいね",
+  restarted: "しばらくお話がなかったので、お話を新しく始めました",
+  interrupted_mark: "(とちゅうで止まりました)",
+  unknown_error: "うまくいきませんでした。もう一度押してみましょう",
+} as const;
+
 /** 管理者向けの文言。 */
 export const adminMessages: Record<string, string> = {
   invalid_credentials: "メールアドレスまたはパスワードが違います",

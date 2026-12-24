@@ -21,6 +21,9 @@ ADMIN_LOGGED_IN = "admin_logged_in"
 ALREADY_DECIDED = "already_decided"
 DEVICE_EXPIRED = "device_expired"
 LAST_OWNER = "last_owner"
+# AI との会話(specs/002-ai-chat/contracts/api.md)
+NO_CONVERSATION = "no_conversation"
+REPLY_IN_PROGRESS = "reply_in_progress"
 
 
 class ApiError(Exception):
