@@ -207,6 +207,39 @@ test("送信に失敗しても文が残り、送り直すと1件だけ届く", a
   await scene.firstDevice.close();
 });
 
+test("送信に失敗した後で項目を選び直して送ると、選び直した要望も届く", async ({ browser }) => {
+  const scene = await setupGroupWithResident(browser);
+  const page = await openHome(scene);
+  await page.getByRole("link", { name: "おねがい" }).click();
+  await page.getByRole("button", { name: "飲み物がほしい", exact: true }).click();
+
+  // 1回目は保存された後で応答だけが途切れる。画面からは、届いたかどうかが分からない
+  await page.route(
+    "**/api/device/wishes",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "これでおくる" }).click();
+  const alert = page.locator("main").getByRole("alert");
+  await expect(alert).toBeVisible();
+
+  // 別の項目は別の要望なので、再送として捨てられてはいけない。前の失敗の案内も残さない
+  await page.getByRole("button", { name: "もどる" }).click();
+  await page.getByRole("button", { name: "話を聞いてほしい", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "話を聞いてほしい" })).toBeVisible();
+  await expect.soft(alert).toHaveCount(0);
+  await page.getByRole("button", { name: "これでおくる" }).click();
+  await expect(page.getByText("職員さんに伝えました")).toBeVisible();
+
+  const items = (await openWishes(scene.admin, scene.group.id)) as { category: string }[];
+  expect(items.map((item) => item.category).sort()).toEqual(["drink", "talk"]);
+  await scene.admin.close();
+  await scene.firstDevice.close();
+});
+
 test("管理画面の要望は50件ずつ出し、「さらに表示」で続きを読み込む", async ({ browser }) => {
   const scene = await setupGroupWithResident(browser);
   for (let i = 0; i < 51; i += 1) {

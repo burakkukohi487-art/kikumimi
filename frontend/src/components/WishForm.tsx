@@ -34,14 +34,16 @@ const CATEGORIES: WishCategory[] = ["talk", "drink", "room_temp", "health", "oth
  * 項目を選ぶ → 確かめる(短い文は任意)→ 送る、の3段階で、1画面の主な操作を1つにする
  * (research R10)。「もどる」「やめる」は主な操作より目立たない形にする。
  *
- * `submission_id` は画面を開いたときに1回だけ作り、送り直しでも同じ値を使う。通信が
- * 途切れて応答が届かなくても、送り直しが2件目の要望にならないようにするためである
- * (FR-019、research R4)。項目を選び直しても作り直さない。送る前なので、何も保存されて
- * いないからである。
+ * `submission_id` は画面を開いたときに項目ごとに1つずつ作り、同じ項目の送り直しでは同じ値を
+ * 使う。通信が途切れて応答が届かなくても、送り直しが2件目の要望にならないようにするためである
+ * (FR-019、research R4)。項目の間で共有しないのは、応答が途切れた後で別の項目に選び直して
+ * 送ると、backend が最初の要望の再送とみなし、選び直した要望が届かないためである。
  */
 export function WishForm() {
   const router = useRouter();
-  const [submissionId] = useState(newUuid);
+  const [submissionIds] = useState(
+    () => Object.fromEntries(CATEGORIES.map((c) => [c, newUuid()])) as Record<WishCategory, string>,
+  );
   const [category, setCategory] = useState<WishCategory | null>(null);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -79,6 +81,8 @@ export function WishForm() {
   /** 項目を選び直す画面と確かめる画面を切り替え、直後の短い間は押せなくする。 */
   function moveTo(next: WishCategory | null) {
     setCategory(next);
+    // 前の項目の失敗の案内を、選び直した項目の画面に残さない
+    setFailed(false);
     setStepLocked(true);
     clearTimeout(unlockTimer.current);
     unlockTimer.current = setTimeout(() => setStepLocked(false), STEP_GUARD_MS);
@@ -94,7 +98,7 @@ export function WishForm() {
     try {
       await api("/api/device/wishes", {
         method: "POST",
-        body: { submission_id: submissionId, category, note },
+        body: { submission_id: submissionIds[category], category, note },
       });
       setSent(true);
     } catch (error) {
