@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import clock
-from app.models import CareGroup, HealthCheck, Resident
+from app.models import CareGroup, HealthCheck, Resident, Wish
 from tests.conftest import DeviceInfo, Factory, FrozenClock
 
 
@@ -48,16 +48,22 @@ def health_check_body(question_set_id: str) -> dict:
     }
 
 
+def wish_body() -> dict:
+    return {"submission_id": str(uuid.uuid4()), "category": "drink", "note": "お茶"}
+
+
 def assert_rejected(client: TestClient, question_set_id: str, db: Session) -> None:
     for method, path, payload in (
         ("POST", "/api/device/health-checks", health_check_body(question_set_id)),
         ("GET", "/api/device/health-questions", None),
         ("GET", "/api/device/home", None),
+        ("POST", "/api/device/wishes", wish_body()),
     ):
         response = client.request(method, path, json=payload)
         assert response.status_code == 401, path
         assert response.json() == {"error": {"code": "device_not_found"}}, path
     assert db.scalar(select(func.count()).select_from(HealthCheck)) == 0
+    assert db.scalar(select(func.count()).select_from(Wish)) == 0
 
 
 def test_expired_device(

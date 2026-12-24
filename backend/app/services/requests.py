@@ -420,6 +420,12 @@ def notifications(db: Session, member: Membership) -> NotificationsOut:
             )
         )
     )
+    # 要望は所属する誰もが対応できるので、オーナーとメンバーに同じ実数を返す(005 FR-015)
+    open_wishes = db.scalar(
+        select(func.count())
+        .select_from(Wish)
+        .where(Wish.group_id == member.group_id, Wish.status == "open")
+    )
     # 未確認の記録の数と、そのうちマイナスの答えを含むものの数を1回の問い合わせで数える
     # (005 FR-015、research R7)。`(group_id, confirmed_at)` の索引で絞り込める
     unconfirmed, unconfirmed_negative = db.execute(
@@ -432,6 +438,7 @@ def notifications(db: Session, member: Membership) -> NotificationsOut:
         pending_join_requests=pending_join,
         pending_name_requests=pending_name,
         disabled_entries=[kind for kind in ("resident", "admin") if kind in disabled],
+        open_wishes=open_wishes,
         unconfirmed_health_checks=unconfirmed,
         # MySQL の SUM は Decimal を返すので int にそろえる
         unconfirmed_negative_health_checks=int(unconfirmed_negative),

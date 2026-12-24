@@ -18,7 +18,8 @@ type Props = {
 };
 
 /**
- * グループの通知。未処理の申請、入力ミスで無効になったコード、未確認の体調の記録を知らせる。
+ * グループの通知。未確認の体調の記録、未対応の要望、未処理の申請、入力ミスで無効になった
+ * コードを知らせる。
  *
  * 通知は API が毎回導出するので、処理や再発行が済めば次の取得で消える。
  */
@@ -48,6 +49,7 @@ export function NotificationBanner({ groupId, role, initial }: Props) {
     pending_join_requests,
     pending_name_requests,
     disabled_entries,
+    open_wishes,
     unconfirmed_health_checks,
     unconfirmed_negative_health_checks,
   } = notifications;
@@ -64,6 +66,15 @@ export function NotificationBanner({ groupId, role, initial }: Props) {
           <strong>(うちマイナスの答えを含むもの {unconfirmed_negative_health_checks} 件)</strong>
         )}
         。
+      </li>,
+    );
+  }
+  // 利用者が待っている要望を、申請や入口の知らせより先に出す
+  if (open_wishes > 0) {
+    items.push(
+      <li key="wishes">
+        未対応のおねがいが {open_wishes} 件あります。
+        <Link href={`${base}/wishes`}>おねがいを見る</Link>
       </li>,
     );
   }

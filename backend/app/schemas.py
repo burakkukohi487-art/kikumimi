@@ -19,6 +19,9 @@ from pydantic import (
     StrictInt,
 )
 
+# 項目の言葉は frontend が持つ(lib/messages.ts)。値は DB の ENUM と同じものを使う
+from app.models import WishCategory, WishStatus
+
 
 def _utc_iso(value: datetime) -> str:
     """日時を、UTC であることが分かる ISO 8601 の文字列にする。
@@ -118,6 +121,7 @@ def _optional_text(max_length: int) -> Callable[[str | None], str | None]:
     def validate(value: str | None) -> str | None:
         if value is None:
             return None
+        # str.strip は全角の空白も取り除く
         value = unicodedata.normalize("NFC", value).strip()
         if not value:
             return None
@@ -359,6 +363,8 @@ class NotificationsOut(BaseModel):
     pending_join_requests: int
     pending_name_requests: int
     disabled_entries: list[Literal["resident", "admin"]]
+    # 005: 要望は誰でも対応できるので、オーナーとメンバーに同じ実数を返す(FR-015)
+    open_wishes: int
     # 005: すべての記録を通知する(FR-015)。マイナスの答えを含むものは画面で目立たせる
     unconfirmed_health_checks: int
     unconfirmed_negative_health_checks: int
@@ -367,14 +373,6 @@ class NotificationsOut(BaseModel):
 # ---------- 005: 利用者の端末からの体調の記録 ----------
 
 HealthNote = Annotated[str | None, AfterValidator(_optional_text(200))]
-
-
-class DeviceHomeOut(BaseModel):
-    """利用者の `/home` に出す状態(005 FR-005、FR-027)。"""
-
-    checked_today: bool
-    # 24時間以内に送った要望。要望の機能(US2)で中身を返す
-    wishes: list = Field(default_factory=list)
 
 
 class DeviceQuestionOut(BaseModel):
@@ -414,3 +412,75 @@ class HealthCheckCreatedOut(BaseModel):
 
     id: str
     has_negative: bool
+
+
+# ---------- 005: 要望 ----------
+
+WishNote = Annotated[str | None, AfterValidator(_optional_text(100))]
+
+
+class PersonRef(BaseModel):
+    """一覧の行に添える、利用者や管理者の ID と名前。"""
+
+    id: str
+    name: str
+
+
+class WishCreate(_Input):
+    """利用者の端末からの要望の送信(FR-007、FR-026)。
+
+    `submission_id` は画面が入力を始めるときに作り、送り直しても同じ値を使う。
+    同じ値が重ねて届いたら1回分だけ保存する(FR-019、research R4)。
+    """
+
+    submission_id: UUID
+    category: WishCategory
+    note: WishNote = None
+
+
+class WishCreatedOut(BaseModel):
+    """要望の送信の応答。"""
+
+    id: str
+
+
+class DeviceWishOut(BaseModel):
+    """利用者の画面に出す、自分の要望(FR-027)。
+
+    対応した管理者は返さない。利用者に必要なのは、届いたか対応されたかだけである。
+    """
+
+    id: str
+    category: WishCategory
+    note: str | None
+    status: WishStatus
+    created_at: UtcDatetime
+
+
+class DeviceHomeOut(BaseModel):
+    """利用者の `/home` に出す状態(005 FR-005、FR-027)。"""
+
+    # 今日(日本時間)の体調の記録が済んでいるか
+    checked_today: bool
+    # 24時間以内に送った要望。新しい順
+    wishes: list[DeviceWishOut]
+
+
+class WishOut(BaseModel):
+    """管理画面の要望の1行。"""
+
+    id: str
+    resident: PersonRef
+    category: WishCategory
+    note: str | None
+    status: WishStatus
+    created_at: UtcDatetime
+    done_by: PersonRef | None
+    done_at: UtcDatetime | None
+
+
+class WishPageOut(BaseModel):
+    """要望の一覧の1ページ(research R8)。"""
+
+    items: list[WishOut]
+    has_more: bool

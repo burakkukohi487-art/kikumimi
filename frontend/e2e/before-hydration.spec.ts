@@ -83,3 +83,20 @@ test("体調の記録(/health)", async ({ page, context, browser }) => {
   await page.getByRole("button", { name: "これでおくる" }).click();
   await expect(page.getByText("きょうの体調をおくりました")).toBeVisible();
 });
+
+test("要望(/wish)", async ({ page, context, browser }) => {
+  // 005: 項目のボタンも、準備の前に押すと何も起きずに失われるので、準備ができるまで押せない
+  const admin = await newContext(browser);
+  const { entries } = await setupGroup(admin);
+  await admin.close();
+  expect(
+    await startResident(context, entries.resident.url, uniqueName("はなこ"), entries.resident.code!),
+  ).toBe(201);
+  await delayScripts(page);
+
+  await page.goto("/wish", { waitUntil: "commit" });
+  await page.getByRole("button", { name: "飲み物がほしい", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "飲み物がほしい" })).toBeVisible(AFTER_SLOW_LOAD);
+  await page.getByRole("button", { name: "これでおくる" }).click();
+  await expect(page.getByText("職員さんに伝えました")).toBeVisible();
+});

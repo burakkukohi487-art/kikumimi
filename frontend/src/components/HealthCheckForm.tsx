@@ -146,8 +146,10 @@ export function HealthCheckForm({ questions }: Props) {
       className="resident-secondary"
       type="button"
       onClick={() => router.push("/home")}
-      // 送信中にやめると、やめたつもりでも記録が保存されるので押せないようにする
-      disabled={!hydrated || submitting}
+      // 送信中にやめると、やめたつもりでも記録が保存されるので押せないようにする。
+      // 画面を切り替えた直後も止める。1問目には「もどる」がないので、「やめる」が2問目の
+      // 「もどる」と同じ位置に来て、2回押しの2回目が当たるためである
+      disabled={!hydrated || submitting || stepLocked}
     >
       やめる
     </button>
@@ -214,7 +216,12 @@ export function HealthCheckForm({ questions }: Props) {
           {residentFormMessages.send_failed}
         </p>
       )}
-      <button className="resident-primary" type="submit" disabled={submitting || !hydrated}>
+      {/* 最後の答えの2回押しの2回目が、画面の大きさによってはこのボタンに当たるので、切り替えの直後は止める */}
+      <button
+        className="resident-primary"
+        type="submit"
+        disabled={submitting || !hydrated || stepLocked}
+      >
         これでおくる
       </button>
       <div className="resident-subactions">

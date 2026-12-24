@@ -13,7 +13,15 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Device, HealthCheck, JoinRequest, Membership, NameRequest, Resident
+from app.models import (
+    Device,
+    HealthCheck,
+    JoinRequest,
+    Membership,
+    NameRequest,
+    Resident,
+    Wish,
+)
 from tests.conftest import Factory
 
 
@@ -283,6 +291,40 @@ class TestJoinRequests:
 
         assert statuses == [202] * 5
         assert count(db, JoinRequest) == 1
+
+
+class TestWishes:
+    def test_only_one_admin_marks_a_wish_done(
+        self, factory: Factory, new_client: Callable[[], TestClient], db: Session
+    ) -> None:
+        # 2人の管理者が同じ要望を同時に対応済みにしても、記録される対応者は1人(SC-006)
+        owner, member = factory.admin(), factory.admin()
+        group = factory.group(owner)
+        factory.membership(group, member, "member")
+        wish = factory.wish(factory.resident(group, "たろう"))
+        path = f"/api/groups/{group.id}/wishes/{wish.id}/done"
+
+        clients = [factory.login(new_client(), admin) for admin in (owner, member) * 2]
+        responses: list = []
+
+        def call(client: TestClient) -> Callable[[], int]:
+            def run() -> int:
+                response = client.post(path)
+                responses.append(response)
+                return response.status_code
+
+            return run
+
+        statuses = run_together([call(c) for c in clients])
+
+        assert sorted(statuses) == [200, 409, 409, 409]
+        assert all(
+            r.json() == {"error": {"code": "already_done"}}
+            for r in responses
+            if r.status_code == 409
+        )
+        winner = next(r for r in responses if r.status_code == 200).json()["done_by"]["id"]
+        assert db.scalar(select(Wish.done_by).where(Wish.id == wish.id)) == winner
 
 
 class TestNameRequests:

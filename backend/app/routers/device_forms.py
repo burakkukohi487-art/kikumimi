@@ -13,8 +13,10 @@ from app.schemas import (
     DeviceQuestionOut,
     HealthCheckCreate,
     HealthCheckCreatedOut,
+    WishCreate,
+    WishCreatedOut,
 )
-from app.services import health_checks
+from app.services import health_checks, wishes
 from app.services.health_questions import current_set
 
 router = APIRouter(prefix="/api/device", tags=["device-forms"])
@@ -22,8 +24,11 @@ router = APIRouter(prefix="/api/device", tags=["device-forms"])
 
 @router.get("/home")
 def home(resident: CurrentResident, db: Db) -> DeviceHomeOut:
-    """利用者の `/home` に出す状態を返す(FR-005)。"""
-    return DeviceHomeOut(checked_today=health_checks.checked_today(db, resident.id))
+    """利用者の `/home` に出す、今日の記録の有無と24時間以内の要望を返す(FR-005、FR-027)。"""
+    return DeviceHomeOut(
+        checked_today=health_checks.checked_today(db, resident.id),
+        wishes=wishes.recent_wishes(db, resident.id),
+    )
 
 
 @router.get("/health-questions")
@@ -55,3 +60,18 @@ def create_health_check(
     if not result.created:
         response.status_code = 200
     return HealthCheckCreatedOut(id=result.check.id, has_negative=result.check.has_negative)
+
+
+@router.post("/wishes", status_code=201)
+def create_wish(
+    body: WishCreate, resident: CurrentResident, db: Db, response: Response
+) -> WishCreatedOut:
+    """要望を受け付ける(FR-007)。
+
+    同じ送信の再送は保存せず、先の要望を 200 で返す(FR-019)。画面はどちらでも
+    「職員さんに伝えました」を出せる。
+    """
+    wish, created = wishes.create_wish(db, resident, body)
+    if not created:
+        response.status_code = 200
+    return WishCreatedOut(id=wish.id)

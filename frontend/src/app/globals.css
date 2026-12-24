@@ -173,7 +173,12 @@ body {
 
 /* ---------- 005: 体調の記録と要望 ---------- */
 
-/* /home の入口(「きょうの体調」など)。どれも同じ重みのメニューなので、主な操作
+.resident h2 {
+  font-size: 28px;
+  margin: 0;
+}
+
+/* /home の入口(「きょうの体調」「おねがい」)。どれも同じ重みのメニューなので、主な操作
    (resident-primary)とは別にし、大きさだけそろえる(005 research R10) */
 .resident-menu {
   display: flex;
@@ -209,8 +214,11 @@ body {
   outline: none;
 }
 
-/* 質問の答え。答えを選ぶことがその画面の主な操作なので、どれも大きく同じ形にする */
+/* 質問の答えと要望の項目。選ぶことがその画面の主な操作なので、どれも大きく同じ形にする */
 .resident-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -249,6 +257,54 @@ body {
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+
+/* 要望の確かめる画面で、選んだ項目を大きく見せる */
+.resident-chosen {
+  border: 3px solid var(--primary);
+  border-radius: 16px;
+  padding: 16px 20px;
+  background: var(--surface);
+}
+
+/* /home の「おくったおねがい」 */
+.resident-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resident-wishes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resident-wishes li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+}
+
+.resident-wish-category {
+  font-weight: bold;
+}
+
+.resident-wish-status {
+  color: var(--muted);
+}
+
+/* 対応されたことは、利用者が気にしている知らせなので、届いただけの状態より目立たせる */
+.resident-wish-status.done {
+  color: var(--fg);
+  font-weight: bold;
 }
 
 /* ---------- 管理画面 ---------- */
@@ -299,6 +355,22 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* 折りたためるカードの中身。開いたときに見出しと一覧の間をカードと同じだけ空ける */
+.admin-collapsible[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-collapsible > summary {
+  cursor: pointer;
+}
+
+/* 見出しを開閉の三角の横に並べる。h2 は既定でブロックなので、三角の下に落ちてしまう */
+.admin-collapsible > summary > h2 {
+  display: inline;
 }
 
 .admin-form {

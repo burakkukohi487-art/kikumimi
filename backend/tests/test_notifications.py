@@ -65,6 +65,7 @@ def test_nothing_to_notify(scene: Scene) -> None:
         "pending_join_requests": 0,
         "pending_name_requests": 0,
         "disabled_entries": [],
+        "open_wishes": 0,
         "unconfirmed_health_checks": 0,
         "unconfirmed_negative_health_checks": 0,
     }
@@ -201,6 +202,48 @@ class TestNameRequests:
         resident = factory.resident(other, "たろう")
         factory.name_request(other, resident, factory.device(other))
         assert scene.owner_view()["pending_name_requests"] == 0
+
+
+class TestOpenWishes:
+    """未対応の要望の通知(005 FR-015)。"""
+
+    def test_all_admins_see_the_number(self, scene: Scene, factory: Factory) -> None:
+        resident = factory.resident(scene.group, "たろう")
+        factory.wish(resident)
+        factory.wish(resident, category="talk")
+        # 対応済みは数えない
+        factory.wish(resident, status="done", done_by=factory.admin())
+
+        # 要望はメンバーも対応できるので、オーナーとメンバーに同じ実数を返す
+        assert scene.owner_view()["open_wishes"] == 2
+        assert scene.member_view()["open_wishes"] == 2
+
+    def test_sent_wish_is_counted(self, scene: Scene, factory: Factory) -> None:
+        resident = factory.resident(scene.group, "たろう")
+        device = factory.use_device(scene.new_client(), factory.device(scene.group, resident))
+        response = device.post(
+            "/api/device/wishes",
+            json={"submission_id": "0b8a3f5e-6f0e-4d33-9c39-0f3a4f3d2a11", "category": "drink"},
+        )
+        assert response.status_code == 201
+        assert scene.owner_view()["open_wishes"] == 1
+
+    def test_wishes_of_other_groups_are_not_counted(
+        self, scene: Scene, factory: Factory
+    ) -> None:
+        other = factory.group(factory.admin(), name="よそのグループ")
+        factory.wish(factory.resident(other, "たろう"))
+        assert scene.owner_view()["open_wishes"] == 0
+
+    def test_removed_resident_is_not_counted(self, scene: Scene, factory: Factory) -> None:
+        # 登録解除で要望も消えるので、通知の数からも消える(FR-022)
+        resident = factory.resident(scene.group, "たろう")
+        factory.wish(resident)
+        assert scene.owner_view()["open_wishes"] == 1
+
+        path = f"/api/groups/{scene.group.id}/residents/{resident.id}"
+        assert scene.member_client.delete(path).status_code == 204
+        assert scene.owner_view()["open_wishes"] == 0
 
 
 class TestHealthChecks:
